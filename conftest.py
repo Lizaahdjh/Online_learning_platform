@@ -1,0 +1,77 @@
+import pytest
+from rest_framework.test import APIClient
+
+from courses.models import Category, Course
+from users.models import User
+
+
+@pytest.fixture
+def api():
+    """Анонімний API-клієнт."""
+    return APIClient()
+
+
+@pytest.fixture
+def teacher(db):
+    """Викладач."""
+    return User.objects.create_user(
+        username="teacher", password="pass", role=User.Role.TEACHER
+    )
+
+
+@pytest.fixture
+def student(db):
+    """Студент."""
+    return User.objects.create_user(
+        username="student", password="pass", role=User.Role.STUDENT
+    )
+
+
+@pytest.fixture
+def admin_user(db):
+    """Адміністратор."""
+    return User.objects.create_user(
+        username="admin", password="pass", role=User.Role.ADMIN
+    )
+
+
+@pytest.fixture
+def student_api(student):
+    """API-клієнт, автентифікований як студент."""
+    client = APIClient()
+    client.force_authenticate(user=student)
+    return client
+
+
+@pytest.fixture
+def admin_api(admin_user):
+    """API-клієнт, автентифікований як адміністратор."""
+    client = APIClient()
+    client.force_authenticate(user=admin_user)
+    return client
+
+
+@pytest.fixture
+def category(db):
+    """Категорія курсів."""
+    return Category.objects.create(name="Backend")
+
+
+@pytest.fixture
+def make_course(db, teacher, category):
+    """Фабрика курсів: make_course(title="X", price=100, ...)."""
+
+    def _make_course(**overrides):
+        data = {
+            "title": "Course",
+            "description": "desc",
+            "category": category,
+            "teacher": teacher,
+            "level": "beginner",
+            "price": 10,
+            "duration_hours": 5,
+        }
+        data.update(overrides)
+        return Course.objects.create(**data)
+
+    return _make_course

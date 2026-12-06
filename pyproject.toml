@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+exclude = [".venv", "venv", "migrations", "__pycache__", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = []
+
+[tool.black]
+line-length = 88
+target-version = ["py313"]
