@@ -11,24 +11,28 @@ from rest_framework.routers import DefaultRouter
 from config.views import health_check
 from courses.views import CourseViewSet
 from enrollments.views import EnrollmentViewSet
-from lessons.views import LessonViewSet
+from lessons.views import LessonMaterialViewSet, LessonViewSet
 
 router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
 router.register(r"lessons", LessonViewSet, basename="lesson")
 router.register(r"enrollments", EnrollmentViewSet, basename="enrollment")
+router.register(r"lesson-materials", LessonMaterialViewSet, basename="lesson-material")
 
 urlpatterns = [
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/docs/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
-    ),
     path("admin/", admin.site.urls),
     path("health/", health_check, name="health"),
     path("api/", include(router.urls)),
 ]
 
+# Swagger UI лише в Development (DEBUG=True)
 if settings.DEBUG:
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+    ]
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

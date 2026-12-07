@@ -2,30 +2,57 @@
 __pycache__/
 *.py[cod]
 *.so
+*.egg-info/
+dist/
+build/
+.python-version
 
 # Virtual environment
 .venv/
 venv/
 env/
+ENV/
 
 # Environment variables
 .env
+.env.*
+!.env.example
 
 # Django
 db.sqlite3
+db.sqlite3-journal
 media/
 staticfiles/
+*.log
+
+# Coverage / tests
+.coverage
+htmlcov/
+coverage.xml
+.pytest_cache/
+.tox/
 
 # Інструменти
 .ruff_cache/
 .pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
 
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
 
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
 # Logs
 *.log
+logs/

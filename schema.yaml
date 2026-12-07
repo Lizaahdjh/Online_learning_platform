@@ -1,0 +1,1604 @@
+openapi: 3.0.3
+info:
+  title: Online Learning System API
+  version: 1.0.0
+  description: REST API для платформи онлайн-навчання (Етап 2).
+paths:
+  /api/courses/:
+    get:
+      operationId: courses_list
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: level
+        schema:
+          type: string
+          title: Рівень складності
+          enum:
+          - advanced
+          - beginner
+          - intermediate
+        description: |-
+          * `beginner` - Початковий
+          * `intermediate` - Середній
+          * `advanced` - Просунутий
+      - in: query
+        name: max_price
+        schema:
+          type: number
+      - in: query
+        name: min_duration
+        schema:
+          type: integer
+      - in: query
+        name: min_price
+        schema:
+          type: number
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          title: Статус
+          enum:
+          - archived
+          - draft
+          - published
+        description: |-
+          * `draft` - Чернетка
+          * `published` - Опублікований
+          * `archived` - Архівний
+      - in: query
+        name: teacher
+        schema:
+          type: integer
+      tags:
+      - courses
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCourseListList'
+          description: ''
+    post:
+      operationId: courses_create
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      tags:
+      - courses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseWrite'
+          description: ''
+  /api/courses/{id}/:
+    get:
+      operationId: courses_retrieve
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - courses
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetail'
+          description: ''
+    put:
+      operationId: courses_update
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - courses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseWrite'
+          description: ''
+    patch:
+      operationId: courses_partial_update
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - courses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCourseWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCourseWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCourseWrite'
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseWrite'
+          description: ''
+    delete:
+      operationId: courses_destroy
+      description: |-
+        CRUD для курсів. Контролер лише приймає/віддає HTTP:
+        запити до БД — у CourseRepository, бізнес-правила — у CourseService.
+        - list: select_related + Count (2 запити: COUNT + сторінка);
+        - retrieve: + prefetch уроків (2 запити);
+        - create/update/destroy: окремий write-серіалізатор.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - courses
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/courses/{id}/publish/:
+    post:
+      operationId: courses_publish_create
+      description: POST /api/courses/{id}/publish/ — опублікувати курс (потрібен ≥1
+        урок).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - courses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourseWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseWrite'
+          description: ''
+  /api/enrollments/:
+    get:
+      operationId: enrollments_list
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      parameters:
+      - in: query
+        name: course
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          title: Статус запису
+          enum:
+          - active
+          - cancelled
+          - completed
+        description: |-
+          * `active` - Активний
+          * `completed` - Завершений
+          * `cancelled` - Скасований
+      - in: query
+        name: student
+        schema:
+          type: integer
+      tags:
+      - enrollments
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEnrollmentListList'
+          description: ''
+    post:
+      operationId: enrollments_create
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      tags:
+      - enrollments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreate'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentCreate'
+          description: ''
+  /api/enrollments/{id}/:
+    get:
+      operationId: enrollments_retrieve
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - enrollments
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentList'
+          description: ''
+    put:
+      operationId: enrollments_update
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - enrollments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EnrollmentUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EnrollmentUpdate'
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentUpdate'
+          description: ''
+    patch:
+      operationId: enrollments_partial_update
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - enrollments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEnrollmentUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEnrollmentUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEnrollmentUpdate'
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentUpdate'
+          description: ''
+    delete:
+      operationId: enrollments_destroy
+      description: |-
+        Після створення/оновлення повертає об'єкт через read-серіалізатор,
+        щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - enrollments
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/enrollments/course/{course_id}/:
+    post:
+      operationId: enrollments_course_create
+      description: |-
+        POST /api/enrollments/course/{course_id}/
+        Вкладений endpoint: записати поточного користувача на курс.
+      parameters:
+      - in: path
+        name: course_id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - enrollments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentList'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EnrollmentList'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EnrollmentList'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentList'
+          description: ''
+  /api/lesson-materials/:
+    get:
+      operationId: lesson_materials_list
+      description: 'Повертає список файлів-матеріалів. Фільтр: `?lesson=`.'
+      summary: Список матеріалів уроків
+      parameters:
+      - in: query
+        name: lesson
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - lesson-materials
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLessonMaterialList'
+          description: ''
+    post:
+      operationId: lesson_materials_create
+      description: 'Завантажує файл матеріалу уроку. Дозволені розширення: `.pdf`,
+        `.mp4`, `.webm`. Максимальний розмір: 50 MB. Вимагає `multipart/form-data`.'
+      summary: Завантажити матеріал
+      tags:
+      - lesson-materials
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonMaterial'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonMaterial'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonMaterial'
+          description: ''
+        '400':
+          description: Помилка валідації (розширення/розмір/тип файлу).
+  /api/lesson-materials/{id}/:
+    get:
+      operationId: lesson_materials_retrieve
+      description: Повертає метадані файлу (title, URL, uploaded_at).
+      summary: Деталі матеріалу
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Навчальний матеріал.
+        required: true
+      tags:
+      - lesson-materials
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonMaterial'
+          description: ''
+    put:
+      operationId: lesson_materials_update
+      description: Оновлює назву файлу (без повторного завантаження).
+      summary: Оновити матеріал
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Навчальний матеріал.
+        required: true
+      tags:
+      - lesson-materials
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonMaterial'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonMaterial'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonMaterial'
+          description: ''
+    patch:
+      operationId: lesson_materials_partial_update
+      description: Часткове оновлення (PATCH).
+      summary: Часткове оновлення матеріалу
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Навчальний матеріал.
+        required: true
+      tags:
+      - lesson-materials
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLessonMaterial'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLessonMaterial'
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonMaterial'
+          description: ''
+    delete:
+      operationId: lesson_materials_destroy
+      description: Видаляє матеріал. Повертає 204 No Content.
+      summary: Видалити матеріал
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Навчальний матеріал.
+        required: true
+      tags:
+      - lesson-materials
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/lessons/:
+    get:
+      operationId: lessons_list
+      description: 'Повертає пагінований список уроків. Підтримує фільтри: `?course=`,
+        `?lesson_type=`, `?is_published=`. Пошук: `?search=`. Сортування: `?ordering=order`.'
+      summary: Список уроків
+      parameters:
+      - in: query
+        name: course
+        schema:
+          type: integer
+      - in: query
+        name: is_published
+        schema:
+          type: boolean
+      - in: query
+        name: lesson_type
+        schema:
+          type: string
+          title: Тип уроку
+          enum:
+          - text
+          - video
+        description: |-
+          * `text` - Текстовий урок
+          * `video` - Відеоурок
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - lessons
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLessonListList'
+          description: ''
+    post:
+      operationId: lessons_create
+      description: Створює новий урок. Доступно лише викладачам та адміністраторам.
+      summary: Створити урок
+      tags:
+      - lessons
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetail'
+          description: ''
+  /api/lessons/{id}/:
+    get:
+      operationId: lessons_retrieve
+      description: Повертає урок із вкладеними матеріалами (1:N).
+      summary: Деталі уроку
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - lessons
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetail'
+          description: ''
+    put:
+      operationId: lessons_update
+      description: Повне оновлення уроку (PUT).
+      summary: Оновити урок
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - lessons
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonWrite'
+          description: ''
+    patch:
+      operationId: lessons_partial_update
+      description: Часткове оновлення уроку (PATCH).
+      summary: Часткове оновлення уроку
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - lessons
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLessonWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLessonWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLessonWrite'
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonWrite'
+          description: ''
+    delete:
+      operationId: lessons_destroy
+      description: Видаляє урок. Повертає 204 No Content.
+      summary: Видалити урок
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - lessons
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+components:
+  schemas:
+    CourseDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Назва курсу
+          maxLength: 200
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+          title: Опис курсу
+        category:
+          type: integer
+          title: Категорія
+        category_name:
+          type: string
+          readOnly: true
+        teacher:
+          type: integer
+          title: Викладач
+        teacher_name:
+          type: string
+          readOnly: true
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          title: Рівень складності
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Вартість
+        duration_hours:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у годинах
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CourseStatusEnum'
+          title: Статус
+        lessons_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonList'
+          readOnly: true
+      required:
+      - category
+      - category_name
+      - created_at
+      - description
+      - id
+      - lessons
+      - lessons_count
+      - slug
+      - teacher
+      - teacher_name
+      - title
+    CourseList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Назва курсу
+          maxLength: 200
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        description:
+          type: string
+          title: Опис курсу
+        category:
+          type: integer
+          title: Категорія
+        category_name:
+          type: string
+          readOnly: true
+        teacher:
+          type: integer
+          title: Викладач
+        teacher_name:
+          type: string
+          readOnly: true
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          title: Рівень складності
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Вартість
+        duration_hours:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у годинах
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CourseStatusEnum'
+          title: Статус
+        lessons_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - category_name
+      - created_at
+      - description
+      - id
+      - lessons_count
+      - slug
+      - teacher
+      - teacher_name
+      - title
+    CourseStatusEnum:
+      enum:
+      - draft
+      - published
+      - archived
+      type: string
+      description: |-
+        * `draft` - Чернетка
+        * `published` - Опублікований
+        * `archived` - Архівний
+    CourseWrite:
+      type: object
+      properties:
+        title:
+          type: string
+          title: Назва курсу
+          maxLength: 200
+        description:
+          type: string
+          title: Опис курсу
+        category:
+          type: integer
+          title: Категорія
+        teacher:
+          type: integer
+          title: Викладач
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          title: Рівень складності
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Вартість
+        duration_hours:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у годинах
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CourseStatusEnum'
+          title: Статус
+      required:
+      - category
+      - description
+      - teacher
+      - title
+    EnrollmentCreate:
+      type: object
+      description: 'Створення: лише student + course. Бізнес-правила — в EnrollmentService.'
+      properties:
+        student:
+          type: integer
+          title: Студент
+        course:
+          type: integer
+          title: Курс
+      required:
+      - course
+      - student
+    EnrollmentList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        student:
+          type: integer
+          title: Студент
+        student_name:
+          type: string
+          readOnly: true
+        course:
+          type: integer
+          title: Курс
+        course_title:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EnrollmentStatusEnum'
+          title: Статус запису
+        enrolled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Дата запису
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Дата завершення
+      required:
+      - completed_at
+      - course
+      - course_title
+      - enrolled_at
+      - id
+      - student
+      - student_name
+    EnrollmentStatusEnum:
+      enum:
+      - active
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `active` - Активний
+        * `completed` - Завершений
+        * `cancelled` - Скасований
+    EnrollmentUpdate:
+      type: object
+      description: 'Оновлення: змінюватися може лише статус (студента й курс змінювати
+        не можна).'
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EnrollmentStatusEnum'
+          title: Статус запису
+    LessonDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        course:
+          type: integer
+          readOnly: true
+          title: Курс
+        title:
+          type: string
+          title: Назва уроку
+          maxLength: 200
+        description:
+          type: string
+          title: Опис уроку
+        lesson_type:
+          allOf:
+          - $ref: '#/components/schemas/LessonTypeEnum'
+          title: Тип уроку
+        lesson_type_display:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Порядок уроку
+        duration_minutes:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у хвилинах
+        is_published:
+          type: boolean
+          title: Опублікований
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        content:
+          type: string
+          title: Текст уроку
+        video_url:
+          title: Посилання на відео
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        materials:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonMaterial'
+          readOnly: true
+      required:
+      - course
+      - created_at
+      - id
+      - lesson_type_display
+      - materials
+      - title
+    LessonList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        course:
+          type: integer
+          readOnly: true
+          title: Курс
+        title:
+          type: string
+          title: Назва уроку
+          maxLength: 200
+        description:
+          type: string
+          title: Опис уроку
+        lesson_type:
+          allOf:
+          - $ref: '#/components/schemas/LessonTypeEnum'
+          title: Тип уроку
+        lesson_type_display:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Порядок уроку
+        duration_minutes:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у хвилинах
+        is_published:
+          type: boolean
+          title: Опублікований
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - course
+      - created_at
+      - id
+      - lesson_type_display
+      - title
+    LessonMaterial:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Назва матеріалу
+          maxLength: 200
+        file:
+          type: string
+          format: uri
+        uploaded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - file
+      - id
+      - title
+      - uploaded_at
+    LessonTypeEnum:
+      enum:
+      - text
+      - video
+      type: string
+      description: |-
+        * `text` - Текстовий урок
+        * `video` - Відеоурок
+    LessonWrite:
+      type: object
+      properties:
+        course:
+          type: integer
+          title: Курс
+        title:
+          type: string
+          title: Назва уроку
+          maxLength: 200
+        description:
+          type: string
+          title: Опис уроку
+        lesson_type:
+          allOf:
+          - $ref: '#/components/schemas/LessonTypeEnum'
+          title: Тип уроку
+        content:
+          type: string
+          title: Текст уроку
+        video_url:
+          title: Посилання на відео
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        order:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Порядок уроку
+        duration_minutes:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у хвилинах
+        is_published:
+          type: boolean
+          title: Опублікований
+      required:
+      - course
+      - title
+    LevelEnum:
+      enum:
+      - beginner
+      - intermediate
+      - advanced
+      type: string
+      description: |-
+        * `beginner` - Початковий
+        * `intermediate` - Середній
+        * `advanced` - Просунутий
+    PaginatedCourseListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseList'
+    PaginatedEnrollmentListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnrollmentList'
+    PaginatedLessonListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonList'
+    PaginatedLessonMaterialList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonMaterial'
+    PatchedCourseWrite:
+      type: object
+      properties:
+        title:
+          type: string
+          title: Назва курсу
+          maxLength: 200
+        description:
+          type: string
+          title: Опис курсу
+        category:
+          type: integer
+          title: Категорія
+        teacher:
+          type: integer
+          title: Викладач
+        level:
+          allOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          title: Рівень складності
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          title: Вартість
+        duration_hours:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у годинах
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CourseStatusEnum'
+          title: Статус
+    PatchedEnrollmentUpdate:
+      type: object
+      description: 'Оновлення: змінюватися може лише статус (студента й курс змінювати
+        не можна).'
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EnrollmentStatusEnum'
+          title: Статус запису
+    PatchedLessonMaterial:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Назва матеріалу
+          maxLength: 200
+        file:
+          type: string
+          format: uri
+        uploaded_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedLessonWrite:
+      type: object
+      properties:
+        course:
+          type: integer
+          title: Курс
+        title:
+          type: string
+          title: Назва уроку
+          maxLength: 200
+        description:
+          type: string
+          title: Опис уроку
+        lesson_type:
+          allOf:
+          - $ref: '#/components/schemas/LessonTypeEnum'
+          title: Тип уроку
+        content:
+          type: string
+          title: Текст уроку
+        video_url:
+          title: Посилання на відео
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        order:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Порядок уроку
+        duration_minutes:
+          type: integer
+          maximum: 4294967295
+          minimum: 0
+          format: int64
+          title: Тривалість у хвилинах
+        is_published:
+          type: boolean
+          title: Опублікований
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

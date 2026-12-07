@@ -2,25 +2,57 @@
 
 Інформаційна система для організації онлайн-навчання: створення курсів і уроків, розміщення навчальних матеріалів, відстеження прогресу здобувачів та проведення тестувань.
 
-**Технологічний стек:** Python 3.13.5, Django 5.2.19, Django REST Framework 3.18, MySQL 8.0.46, `mysqlclient` 2.3.2.  
-**Інструменти якості коду:** Ruff, Black, pytest.
+Проєкт **Online Learning Platform** реалізовано мовою **Python** з вебфреймворком
+**Django**. Як альтернативу рекомендованому в курсі стеку C# / ASP.NET Core обрано
+**Django + Django REST Framework**, які забезпечують реалізацію всіх необхідних
+архітектурних і функціональних вимог.
 
 ---
 
 ## Зміст
 
-1. [Архітектура](#архітектура)
-2. [Швидкий старт](#швидкий-старт)
-3. [Ендпоінти API](#ендпоінти-api)
-4. [Аутентифікація та RBAC](#аутентифікація-та-rbac)
-5. [Обробка помилок (RFC 7807)](#обробка-помилок-rfc-7807)
-6. [Перевірка N+1](#перевірка-n1)
-7. [Тестування та якість коду](#тестування-та-якість-коду)
-8. [Структура проєкту](#структура-проєкту)
-9. [Етапи розробки](#етапи-розробки)
-10. [Доменна модель та ER-діаграма](#доменна-модель-та-er-діаграма)
-11. [Плани на майбутнє](#плани-на-майбутнє)
-12. [Ліцензія](#ліцензія)
+1. [Технологічний стек](#технологічний-стек)
+2. [Архітектура](#архітектура)
+3. [Швидкий старт](#швидкий-старт)
+4. [Ендпоінти API](#ендпоінти-api)
+5. [Аутентифікація та RBAC](#аутентифікація-та-rbac)
+6. [Обробка помилок (RFC 7807)](#обробка-помилок-rfc-7807)
+7. [OpenAPI та Swagger UI](#openapi-та-swagger-ui)
+8. [Завантаження файлів](#завантаження-файлів)
+9. [Перевірка N+1](#перевірка-n1)
+10. [Тестування та якість коду](#тестування-та-якість-коду)
+11. [Структура проєкту](#структура-проєкту)
+12. [Етапи розробки](#етапи-розробки)
+13. [Доменна модель та ER-діаграма](#доменна-модель-та-er-діаграма)
+14. [Плани на майбутнє](#плани-на-майбутнє)
+15. [Ліцензія](#ліцензія)
+
+---
+
+## Технологічний стек
+
+Проєкт **Online Learning Platform** реалізовано з використанням мови програмування
+**Python** та вебфреймворку **Django**. Як альтернативу рекомендованому в курсі
+стеку C# / ASP.NET Core обрано **Django** та **Django REST Framework**, які
+забезпечують реалізацію всіх необхідних архітектурних і функціональних вимог.
+
+### Основні технології
+
+| Технологія | Версія | Призначення |
+|---|---|---|
+| Python | 3.13.5 | Основна мова програмування |
+| Django | 5.2.19 (LTS) | Серверний вебфреймворк |
+| Django REST Framework | 3.18.0 | Розробка REST API |
+| MySQL | 8.0.46 | Система керування базами даних |
+| mysqlclient | 2.3.2 | Драйвер підключення до MySQL |
+| Django ORM | Вбудований | Об'єктно-реляційне відображення |
+| drf-spectacular | 0.30.0 | Генерація документації OpenAPI |
+| Swagger UI | — | Інтерактивна документація API |
+| pytest | 9.2.0 | Автоматизоване тестування |
+| pytest-django | 4.14.0 | Тестування Django-застосунку |
+| django-filter | 23.5 | Фільтрація колекцій |
+| Black | 26.10.1 | Форматування коду |
+| Ruff | 0.17.6 | Статичний аналіз коду |
 
 ---
 
@@ -176,6 +208,30 @@ python manage.py runserver
 | PUT / PATCH | `/api/lessons/{id}/` | Змінити урок (власник-викладач або admin) |
 | DELETE | `/api/lessons/{id}/` | Видалити урок (власник-викладач або admin) |
 
+## Матеріали уроків (`/api/lesson-materials/`)
+
+API для роботи з файлами навчальних матеріалів:
+
+| Метод | URL | Опис |
+|---|---|---|
+| `GET` | `/api/lesson-materials/` | Отримати список файлів (`?lesson=`) |
+| `POST` | `/api/lesson-materials/` | Завантажити файл (`multipart/form-data`) |
+| `GET` | `/api/lesson-materials/{id}/` | Отримати метадані файлу |
+| `DELETE` | `/api/lesson-materials/{id}/` | Видалити файл |
+
+**Обмеження завантаження:**
+- Дозволені розширення: `.pdf`, `.mp4`, `.webm`.
+- Максимальний розмір файлу: **50 MB**.
+- MIME-тип перевіряється через `content_type`.
+
+Завантаження реалізовано за допомогою `LessonMaterialViewSet` та `MultiPartParser`. Валідація типу й розміру файлів знаходиться у `lessons/validators.py`.
+
+Файли зберігаються в каталозі `media/lesson_materials/` і доступні за URL:
+
+```text
+http://127.0.0.1:8000/media/lesson_materials/<filename>
+```
+
 ### Записи на курси — `/api/enrollments/`
 
 | Метод | URL | Опис |
@@ -234,8 +290,9 @@ python manage.py runserver
   ]
 }
 ```
+---
 
-### HTTP-статуси
+## HTTP-статуси
 
 | Код | Значення |
 |---|---|
@@ -253,6 +310,46 @@ python manage.py runserver
 - `NotFoundException`;
 - `ConflictException`;
 - `UnprocessableException`.
+
+---
+
+## OpenAPI та Swagger UI
+
+Документація API автоматично генерується за специфікацією **OpenAPI 3.0.3** за допомогою бібліотеки `drf-spectacular`.
+
+Для створення YAML-файлу специфікації виконайте:
+
+```powershell
+python manage.py spectacular --file schema.yaml
+```
+
+Файл `schema.yaml` є контрактом API. Його можна зберігати в Git, використовувати для генерації клієнтів і створення контрактних тестів.
+
+Якщо `DEBUG=True`, доступні такі адреси:
+
+- **Swagger UI:** http://127.0.0.1:8000/api/docs/
+- **OpenAPI schema:** http://127.0.0.1:8000/api/schema/
+
+Описи endpoints додаються за допомогою декоратора `@extend_schema_view` у ViewSets.
+
+---
+
+## Завантаження файлів
+
+Завантаження навчальних матеріалів реалізовано через `LessonMaterialViewSet` із використанням `MultiPartParser`.
+
+Валідація типу та розміру файлів виконується у `lessons/validators.py`.
+
+**Обмеження завантаження:**
+- **Дозволені розширення:** `.pdf`, `.mp4`, `.webm`.
+- **Максимальний розмір:** 50 MB.
+- **MIME-тип:** перевіряється через `content_type`.
+
+Файли зберігаються в каталозі `media/lesson_materials/` і доступні за URL:
+
+```text
+http://127.0.0.1:8000/media/lesson_materials/<filename>
+```
 
 ---
 
@@ -336,33 +433,34 @@ python -m black .
 ```text
 online_learning_django/
 │
-├── config/                          # Налаштування, URL, health check, RFC 7807
+├── config/                          # Налаштування, URL, health, RFC 7807
 │   ├── __init__.py
 │   ├── asgi.py
 │   ├── wsgi.py
-│   ├── settings.py                  # MySQL, DRF, LOGGING
-│   ├── urls.py                      # Маршрутизація та Swagger
+│   ├── settings.py                  # Конфігурація (MySQL, DRF, LOGGING)
+│   ├── urls.py                      # Маршрутизація + Swagger
 │   ├── views.py                     # health_check
-│   ├── exceptions.py                # RFC 7807 та доменні винятки
-│   ├── filters.py                   # Фільтри пошуку та сортування
+│   ├── exceptions.py                # RFC 7807 + доменні винятки
+│   ├── filters.py                   # SafeSearchFilter, DeterministicOrderingFilter
+│   ├── mixins.py                    # ReadAfterWriteMixin
 │   └── pagination.py                # StandardPagination (max_page_size=100)
 │
-├── users/                           # Користувачі та ролі
+├── users/                           # Кастомний User + ролі
 │   ├── models.py                    # User (admin/teacher/student)
 │   ├── admin.py
-│   ├── permissions.py               # RBAC permissions
+│   ├── permissions.py               # RBAC: IsAdmin, IsTeacherOrAdmin, ...
 │   ├── repositories.py
 │   ├── tests.py
 │   ├── views.py
 │   └── migrations/
 │       └── 0001_initial.py
 │
-├── courses/                         # Курси та категорії
+├── courses/                         # Course, Category
 │   ├── models.py
-│   ├── serializers.py               # List/Detail/Write serializers
-│   ├── views.py                     # CourseViewSet та RBAC
-│   ├── repositories.py              # select_related, annotate
-│   ├── services.py                  # Бізнес-логіка та винятки
+│   ├── serializers.py
+│   ├── views.py                     # CourseViewSet + RBAC
+│   ├── repositories.py
+│   ├── services.py
 │   ├── exceptions.py
 │   ├── filters.py
 │   ├── admin.py
@@ -370,29 +468,33 @@ online_learning_django/
 │   └── migrations/
 │       └── 0001_initial.py
 │
-├── lessons/                         # Уроки та матеріали
+├── lessons/                         # Lesson, LessonMaterial
 │   ├── models.py
 │   ├── serializers.py
-│   ├── views.py                     # LessonViewSet та RBAC
+│   ├── views.py                     # LessonViewSet, LessonMaterialViewSet
 │   ├── repositories.py
+│   ├── services.py
+│   ├── exceptions.py
+│   ├── validators.py                # Валідація файлів (тип, розмір)
 │   ├── admin.py
 │   ├── tests.py
 │   └── migrations/
 │       └── 0001_initial.py
 │
-├── enrollments/                     # Записи студентів на курси
+├── enrollments/                     # Enrollment
 │   ├── models.py                    # UniqueConstraint (student, course)
 │   ├── serializers.py
-│   ├── views.py                     # EnrollmentViewSet
+│   ├── views.py                     # EnrollmentViewSet + вкладений endpoint
 │   ├── repositories.py
 │   ├── services.py
+│   ├── exceptions.py
 │   ├── admin.py
 │   ├── tests.py
 │   └── migrations/
 │       └── 0001_initial.py
 │
-├── learning_progress/               # Прогрес навчання
-│   ├── models.py                    # LessonProgress
+├── learning_progress/               # LessonProgress
+│   ├── models.py                    # UniqueConstraint (student, lesson)
 │   ├── views.py
 │   ├── repositories.py
 │   ├── services.py
@@ -401,11 +503,12 @@ online_learning_django/
 │   └── migrations/
 │       └── 0001_initial.py
 │
-├── quizzes/                         # Тести та спроби проходження
-│   ├── models.py                    # Quiz, Question, QuizAttempt
+├── quizzes/                         # Quiz, Question, QuizAttempt
+│   ├── models.py
 │   ├── views.py
 │   ├── repositories.py
 │   ├── services.py
+│   ├── exceptions.py
 │   ├── admin.py
 │   ├── tests.py
 │   └── migrations/
@@ -413,17 +516,21 @@ online_learning_django/
 │
 ├── docs/                            # Документація
 │   ├── er_diagram.md                # ER-діаграма (Mermaid)
-│   └── stage-1-2-checklist.md       # Відповідність вимогам
+│   ├── er-diagrama.svg              # ER-діаграма (SVG)
+│   └── stage-1-3-checklist.md       # Відповідність вимогам Етапів 1–3
 │
-├── .env                             # Локальні змінні (не додавати до Git)
-├── .env.example                     # Шаблон змінних середовища
+├── .env                             # Локальні змінні (НЕ в Git)
+├── .env.example                     # Шаблон
 ├── .gitignore
+├── .gitattributes
+├── conftest.py                      # Спільні фікстури pytest
 ├── manage.py
-├── pyproject.toml                   # Налаштування Ruff та Black
-├── pytest.ini                       # Налаштування pytest та pytest-django
-├── requirements.txt                 # Основні залежності
-├── requirements-dev.txt             # Основні та dev-залежності
-└── README.md
+├── pyproject.toml                   # Ruff + Black
+├── pytest.ini                       # pytest + pytest-django
+├── requirements.txt                 # Прод-залежності
+├── requirements-dev.txt             # Прод + dev (ruff, black, pytest)
+├── schema.yaml                      # Згенерований OpenAPI-контракт
+└── README.md                        # Цей файл
 ```
 
 > Дерево відображає структуру, наведену в документації проєкту. Якщо фактичний склад файлів у репозиторії відрізняється, синхронізуйте цей розділ із поточною структурою.
@@ -457,11 +564,23 @@ online_learning_django/
 - [x] Реалізовано глобальний обробник RFC 7807 із `traceId`.
 - [x] Передбачено приховування stack trace від клієнта.
 
-### Наступні етапи
+## Етап 3.
 
-- [ ] Етапи 3–4: JWT-автентифікація та повноцінне керування доступом.
-- [ ] Етап 5: JWT із парою токенів access + refresh.
-- [ ] Етап 6+: WebSocket / Django Channels, інтеграція з відеохостингом, AI-перевірка відповідей, мікросервіс прогресу.
+- [x] OpenAPI 3.0.3: файл `schema.yaml` генерується без warnings.
+- [x] Swagger UI з описами всіх endpoints через `@extend_schema_view`.
+- [x] Інтеграційні тести: **35 passed** (`pytest`).
+- [x] Завантаження файлів через `LessonMaterialViewSet`.
+- [x] Валідація типу та розміру файлів.
+- [x] Повернення URL файлів у відповідях API.
+- [x] Збереження завантажених файлів у каталозі `media/`.
+
+## Наступні етапи розробки
+
+| Етап | Заплановані роботи | Статус |
+|---|---|---|
+| Етап 4 | JWT-автентифікація та повноцінний RBAC | ⏳ Заплановано |
+| Етап 5 | JWT із парою токенів Access + Refresh | ⏳ Заплановано |
+| Етап 6+ | WebSocket, Django Channels, відеохостинг, AI-перевірка відповідей, мікросервіс прогресу | ⏳ Заплановано |
 
 ---
 
@@ -483,21 +602,21 @@ online_learning_django/
 | `QuizAttempt` | Спроба проходження тесту |
 
 Повна ER-діаграма у форматі Mermaid міститься у файлі [`docs/er_diagram.md`](docs/er_diagram.md).
-
+SVG-версія: у файлі [`docs/er-diagrama.svg`](docs/er-diagrama.svg).
 ---
 
 ## Плани на майбутнє
 
-Подальший розвиток системи передбачає:
+Подальший розвиток платформи передбачає такі можливості:
 
-- JWT-аутентифікацію за допомогою `djangorestframework-simplejwt`;
-- функції реального часу на Django Channels / WebSocket: онлайн-статус і сповіщення про нові матеріали та оцінки;
-- інтеграцію з відеохостингом, наприклад Vimeo або S3 + CloudFront;
-- AI-перевірку відкритих відповідей за допомогою OpenAI API або Hugging Face (`sentence-transformers`);
-- окремий мікросервіс обліку прогресу та видачі сертифікатів;
-- моніторинг за допомогою Prometheus і Grafana;
-- Docker Compose для локального запуску.
-
+- **JWT-автентифікація** — використання `djangorestframework-simplejwt` для access і refresh токенів.
+- **Повноцінний RBAC** — розмежування прав доступу для адміністраторів, викладачів і студентів.
+- **Реальний час** — інтеграція Django Channels та WebSocket для відображення online-статусу й надсилання сповіщень про нові матеріали та оцінки.
+- **Відеохостинг** — інтеграція із зовнішніми сервісами, наприклад Vimeo або S3 + CloudFront.
+- **AI-перевірка відкритих відповідей** — використання OpenAI API або Hugging Face (`sentence-transformers`).
+- **Мікросервіс прогресу** — окремий сервіс для обліку навчального прогресу та видачі сертифікатів.
+- **Моніторинг** — використання Prometheus і Grafana для відстеження стану системи.
+- **Docker** — створення `docker-compose.yml` для спрощення локального запуску та розгортання проєкту.
 ---
 
 ## Ліцензія

@@ -1,21 +1,25 @@
-from config.exceptions import ConflictException, DomainValidationException
+from config.exceptions import (
+    ConflictException,
+    NotFoundException,
+    UnprocessableException,
+)
 
 
 class AlreadyEnrolledError(ConflictException):
     """Студент уже записаний на курс."""
 
 
-class CourseNotPublishedError(DomainValidationException):
+class CourseNotPublishedError(UnprocessableException):
     """Записатися можна лише на опублікований курс."""
 
 
-class NotAStudentError(DomainValidationException):
+class NotAStudentError(UnprocessableException):
     """Записувати на курс можна лише студентів."""
 
 
-class StudentNotFoundError(ConflictException):  # або NotFoundException
+class StudentNotFoundError(NotFoundException):
     """Користувача не знайдено."""
 
 
-class EnrollmentNotFoundError(ConflictException):  # або NotFoundException
+class EnrollmentNotFoundError(NotFoundException):
     """Запис не знайдено."""
