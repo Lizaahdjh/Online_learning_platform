@@ -1,8 +1,9 @@
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 class Lesson(models.Model):
-
     class LessonType(models.TextChoices):
         TEXT = "text", "Текстовий урок"
         VIDEO = "video", "Відеоурок"
@@ -50,7 +51,6 @@ class Lesson(models.Model):
 
 
 class LessonMaterial(models.Model):
-
     lesson = models.ForeignKey(
         Lesson, on_delete=models.CASCADE, related_name="materials", verbose_name="Урок"
     )
@@ -67,3 +67,10 @@ class LessonMaterial(models.Model):
 
     def __str__(self):
         return self.title
+
+
+@receiver(post_delete, sender=LessonMaterial)
+def delete_file_on_delete(sender, instance, **kwargs):
+    """Фізично видаляє файл з диска при видаленні запису з БД."""
+    if instance.file:
+        instance.file.delete(save=False)

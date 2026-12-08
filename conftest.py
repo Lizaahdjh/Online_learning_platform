@@ -1,8 +1,25 @@
+import shutil
+import tempfile
+
 import pytest
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from courses.models import Category, Course
 from users.models import User
+
+
+@pytest.fixture(autouse=True)
+def use_temp_media_root():
+    """
+    Тимчасово змінює MEDIA_ROOT на час тестів, щоб не засмічувати робочу папку media/.
+    Файли, завантажені під час тестів, зберігаються в тимчасовій папці,
+    яка автоматично видаляється після завершення тесту.
+    """
+    temp_dir = tempfile.mkdtemp()
+    with override_settings(MEDIA_ROOT=temp_dir):
+        yield
+    shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 @pytest.fixture

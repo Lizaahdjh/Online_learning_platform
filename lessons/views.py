@@ -5,9 +5,10 @@
 )
 from rest_framework import viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 
 from config.mixins import ReadAfterWriteMixin
+from users.permissions import IsTeacherOrAdmin
 
 from .models import LessonMaterial
 from .serializers import (
@@ -161,3 +162,12 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
     serializer_class = LessonMaterialSerializer
     parser_classes = [MultiPartParser, FormParser]
     filterset_fields = ["lesson"]
+
+    def get_permissions(self):
+        """
+        - list/retrieve: доступно всім авторизованим (студенти читають матеріали).
+        - create/update/partial_update/destroy: лише викладачам та адмінам.
+        """
+        if self.action in ["list", "retrieve"]:
+            return [IsAuthenticated()]
+        return [IsTeacherOrAdmin()]
