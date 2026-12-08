@@ -5,6 +5,7 @@ from rest_framework import serializers
 from lessons.serializers import LessonListSerializer
 
 from .models import Category, Course
+from .validators import validate_course_cover
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -48,6 +49,13 @@ class CourseDetailSerializer(CourseListSerializer):
 
 
 class CourseWriteSerializer(serializers.ModelSerializer):
+    # Додаємо валідатор для обкладинки
+    image = serializers.ImageField(
+        validators=[validate_course_cover],
+        required=False,
+        allow_null=True,
+    )
+
     class Meta:
         model = Course
         fields = [
@@ -59,6 +67,7 @@ class CourseWriteSerializer(serializers.ModelSerializer):
             "price",
             "duration_hours",
             "status",
+            "image",  # додано поле image
         ]
 
     def validate_title(self, value):

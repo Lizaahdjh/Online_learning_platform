@@ -10,9 +10,6 @@ paths:
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       parameters:
       - in: query
         name: category
@@ -107,9 +104,6 @@ paths:
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       tags:
       - courses
       requestBody:
@@ -134,15 +128,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/CourseWrite'
           description: ''
+  /api/courses/{course_pk}/cover/:
+    get:
+      operationId: courses_cover_retrieve
+      description: Повертає файл обкладинки з правильним Content-Type.
+      summary: Отримати обкладинку курсу
+      parameters:
+      - in: path
+        name: course_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - courses
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          description: Файл обкладинки.
+        '404':
+          description: У курсу немає обкладинки.
+    post:
+      operationId: courses_cover_create
+      description: Завантажує обкладинку курсу (JPEG/PNG до 5 MB). Вимагає `multipart/form-data`
+        з полем `image`.
+      summary: Завантажити обкладинку курсу
+      parameters:
+      - in: path
+        name: course_pk
+        schema:
+          type: integer
+        required: true
+      tags:
+      - courses
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CourseCoverUpload'
+        required: true
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          description: Обкладинку успішно завантажено.
+        '400':
+          description: Помилка валідації файлу.
+        '403':
+          description: Доступ заборонено (не teacher/admin).
+        '404':
+          description: Курс не знайдено.
   /api/courses/{id}/:
     get:
       operationId: courses_retrieve
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       parameters:
       - in: path
         name: id
@@ -168,9 +213,6 @@ paths:
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       parameters:
       - in: path
         name: id
@@ -207,9 +249,6 @@ paths:
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       parameters:
       - in: path
         name: id
@@ -245,9 +284,6 @@ paths:
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
-        - list: select_related + Count (2 запити: COUNT + сторінка);
-        - retrieve: + prefetch уроків (2 запити);
-        - create/update/destroy: окремий write-серіалізатор.
       parameters:
       - in: path
         name: id
@@ -583,7 +619,6 @@ paths:
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -594,7 +629,7 @@ paths:
     post:
       operationId: lesson_materials_create
       description: 'Завантажує файл матеріалу уроку. Дозволені розширення: `.pdf`,
-        `.mp4`, `.webm`. Максимальний розмір: 50 MB. Вимагає `multipart/form-data`.'
+        `.mp4`, `.webm`. Максимальний розмір: 50 MB.'
       summary: Завантажити матеріал
       tags:
       - lesson-materials
@@ -602,15 +637,25 @@ paths:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LessonMaterial'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/LessonMaterial'
-        required: true
+              type: object
+              properties:
+                lesson:
+                  type: integer
+                  description: ID уроку
+                title:
+                  type: string
+                  description: Назва матеріалу
+                file:
+                  type: string
+                  format: binary
+                  description: Файл (PDF, MP4, WEBM)
+              required:
+              - lesson
+              - title
+              - file
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -637,7 +682,6 @@ paths:
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -670,7 +714,6 @@ paths:
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -702,7 +745,6 @@ paths:
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -726,7 +768,6 @@ paths:
       security:
       - basicAuth: []
       - cookieAuth: []
-      - {}
       responses:
         '204':
           description: No response body
@@ -936,6 +977,15 @@ paths:
           description: No response body
 components:
   schemas:
+    CourseCoverUpload:
+      type: object
+      properties:
+        image:
+          type: string
+          format: uri
+          description: Файл обкладинки (JPEG/PNG, до 5 MB)
+      required:
+      - image
     CourseDetail:
       type: object
       properties:
@@ -1119,6 +1169,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CourseStatusEnum'
           title: Статус
+        image:
+          type: string
+          format: uri
+          nullable: true
       required:
       - category
       - description
@@ -1318,6 +1372,9 @@ components:
         id:
           type: integer
           readOnly: true
+        lesson:
+          type: integer
+          title: Урок
         title:
           type: string
           title: Назва матеріалу
@@ -1332,6 +1389,7 @@ components:
       required:
       - file
       - id
+      - lesson
       - title
       - uploaded_at
     LessonTypeEnum:
@@ -1525,6 +1583,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CourseStatusEnum'
           title: Статус
+        image:
+          type: string
+          format: uri
+          nullable: true
     PatchedEnrollmentUpdate:
       type: object
       description: 'Оновлення: змінюватися може лише статус (студента й курс змінювати
@@ -1540,6 +1602,9 @@ components:
         id:
           type: integer
           readOnly: true
+        lesson:
+          type: integer
+          title: Урок
         title:
           type: string
           title: Назва матеріалу

@@ -9,7 +9,7 @@ from drf_spectacular.views import (
 from rest_framework.routers import DefaultRouter
 
 from config.views import health_check
-from courses.views import CourseViewSet
+from courses.views import CourseCoverViewSet, CourseViewSet
 from enrollments.views import EnrollmentViewSet
 from lessons.views import LessonMaterialViewSet, LessonViewSet
 
@@ -19,13 +19,25 @@ router.register(r"lessons", LessonViewSet, basename="lesson")
 router.register(r"enrollments", EnrollmentViewSet, basename="enrollment")
 router.register(r"lesson-materials", LessonMaterialViewSet, basename="lesson-material")
 
+# Один шлях для обох методів (POST і GET)
+course_cover = CourseCoverViewSet.as_view(
+    {
+        "post": "create",
+        "get": "retrieve",
+    }
+)
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", health_check, name="health"),
     path("api/", include(router.urls)),
+    path(
+        "api/courses/<int:course_pk>/cover/",
+        course_cover,
+        name="course-cover",
+    ),
 ]
 
-# Swagger UI лише в Development (DEBUG=True)
 if settings.DEBUG:
     urlpatterns += [
         path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
