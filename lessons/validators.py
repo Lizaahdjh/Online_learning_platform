@@ -1,5 +1,6 @@
 import os
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 ALLOWED_EXTENSIONS = {".pdf", ".mp4", ".webm"}
@@ -8,7 +9,6 @@ ALLOWED_MIME_TYPES = {
     "video/mp4",
     "video/webm",
 }
-MAX_FILE_SIZE = 50 * 1024 * 1024  # 50 MB
 
 
 def validate_lesson_material(file):
@@ -17,11 +17,11 @@ def validate_lesson_material(file):
     if file.size == 0:
         raise ValidationError("Файл порожній. Завантажте справжній документ.")
 
-    # 2. Перевірка розміру
-    if file.size > MAX_FILE_SIZE:
-        raise ValidationError(
-            f"Файл занадто великий. Максимум {MAX_FILE_SIZE // (1024 * 1024)} MB."
-        )
+    # 2. Перевірка розміру (з налаштувань)
+    max_size_mb = settings.FILE_UPLOAD_MAX_SIZE_MB
+    max_size_bytes = max_size_mb * 1024 * 1024
+    if file.size > max_size_bytes:
+        raise ValidationError(f"Файл занадто великий. Максимум {max_size_mb} MB.")
 
     # 3. Перевірка розширення
     ext = os.path.splitext(file.name)[1].lower()

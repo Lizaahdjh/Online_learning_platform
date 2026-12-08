@@ -1,5 +1,6 @@
 ﻿import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -40,7 +41,7 @@ class TestCourseCover:
         )
         assert response.status_code == 201
         assert "image" in response.data
-        course.refresh_from_db()  # <-- оновлюємо об'єкт з БД
+        course.refresh_from_db()
         assert course.image
 
     def test_upload_wrong_extension_returns_400(self, teacher_api, course):
@@ -54,8 +55,9 @@ class TestCourseCover:
         )
         assert response.status_code == 400
 
+    @override_settings(FILE_UPLOAD_MAX_SIZE_MB=5)
     def test_upload_too_large_returns_400(self, teacher_api, course):
-        big_content = b"0" * (6 * 1024 * 1024)  # 6 MB
+        big_content = b"0" * (6 * 1024 * 1024)  # 6 MB > 5 MB
         file = SimpleUploadedFile("big.jpg", big_content, content_type="image/jpeg")
         response = teacher_api.post(
             reverse("course-cover", args=[course.id]),

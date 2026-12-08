@@ -12,7 +12,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# override=False (за замовчуванням): змінні ОС мають вищий пріоритет за .env
 load_dotenv(BASE_DIR / ".env")
+
+# ==========================================
+# Середовище (аналог ASPNETCORE_ENVIRONMENT)
+# ==========================================
+DJANGO_ENV = os.getenv("DJANGO_ENV", "development").lower()
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
@@ -74,7 +80,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
@@ -91,7 +96,6 @@ DATABASES = {
         },
     }
 }
-
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -114,7 +118,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
@@ -126,7 +129,6 @@ USE_I18N = True
 
 USE_TZ = True
 
-
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
@@ -136,7 +138,6 @@ STATIC_URL = "static/"
 # потрапляли б у поточну директорію.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
-
 
 # Email
 # https://docs.djangoproject.com/en/5.2/topics/email/#topic-email-configuration
@@ -148,7 +149,6 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "REST API для платформи онлайн-навчання (Етап 2).",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    # Різні моделі мають поле status з різними наборами значень
     "ENUM_NAME_OVERRIDES": {
         "CourseStatusEnum": "courses.models.Course.Status",
         "EnrollmentStatusEnum": "enrollments.models.Enrollment.Status",
@@ -175,8 +175,6 @@ LOGGING = {
         "level": "INFO",
     },
     "loggers": {
-        # SQL-запити в консоль: DJANGO_LOG_SQL=True (потрібен DJANGO_DEBUG=True).
-        # Так перевіряється N+1: кількість запитів не має рости разом з даними.
         "django.db.backends": {
             "handlers": ["console"],
             "level": (
@@ -190,8 +188,6 @@ LOGGING = {
 }
 
 REST_FRAMEWORK = {
-    # Тимчасово (до JWT на Етапі 5): Basic дає коректний 401 для анонімів
-    # і дозволяє писати з Swagger/.http без CSRF.
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.BasicAuthentication",
         "rest_framework.authentication.SessionAuthentication",
@@ -207,3 +203,64 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "config.exceptions.rfc7807_exception_handler",
     "SEARCH_PARAM": "search",
 }
+
+# ==========================================
+# Розмір завантажуваних файлів (Практична 8)
+# ==========================================
+FILE_UPLOAD_MAX_SIZE_MB = int(os.getenv("FILE_UPLOAD_MAX_SIZE_MB", "10"))
+
+# ==========================================
+# Налаштування для різних середовищ
+# ==========================================
+
+if DJANGO_ENV == "production":
+    DEBUG = False
+    ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    LOGGING["root"]["level"] = "WARNING"
+    FILE_UPLOAD_MAX_SIZE_MB = 5
+
+elif DJANGO_ENV == "staging":
+    DEBUG = False
+    ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",")
+    LOGGING["root"]["level"] = "INFO"
+    FILE_UPLOAD_MAX_SIZE_MB = 7
+
+else:  # development
+    DEBUG = True
+    ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+    LOGGING["root"]["level"] = "INFO"
+
+# ==========================================
+# Валідація обов'язкових параметрів (Практична 8)
+# ==========================================
+
+if not SECRET_KEY or not str(SECRET_KEY).strip():
+    raise ValueError(
+        "DJANGO_SECRET_KEY is required. "
+        "Use .env locally or an environment variable in deployed environments."
+    )
+
+if not DATABASES["default"]["NAME"] or not str(DATABASES["default"]["NAME"]).strip():
+    raise ValueError(
+        "DB_NAME is required. "
+        "Use .env locally or an environment variable in deployed environments."
+    )
+
+if not DATABASES["default"]["USER"] or not str(DATABASES["default"]["USER"]).strip():
+    raise ValueError("DB_USER is required.")
+
+db_password = DATABASES["default"]["PASSWORD"]
+if db_password is None or not str(db_password).strip():
+    raise ValueError(
+        "DB_PASSWORD is required. "
+        "Use .env locally or an environment variable in deployed environments."
+    )
+
+if not (1 <= FILE_UPLOAD_MAX_SIZE_MB <= 100):
+    raise ValueError(
+        f"FILE_UPLOAD_MAX_SIZE_MB must be between 1 and 100. "
+        f"Current value: {FILE_UPLOAD_MAX_SIZE_MB}"
+    )
