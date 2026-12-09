@@ -1,11 +1,13 @@
 from django.utils import timezone
 
+from config.background_jobs import task_queue
 from courses.exceptions import CourseNotFoundError
 from courses.models import Course
 from courses.repositories import CourseRepository
 from users.models import User
 from users.repositories import UserRepository
 
+from .confirmation import send_confirmation
 from .exceptions import (
     AlreadyEnrolledError,
     CourseNotPublishedError,
@@ -56,11 +58,15 @@ class EnrollmentService:
             enrollment = EnrollmentRepository.create(
                 {"student_id": student_id, "course_id": course_id}
             )
-        return EnrollmentRepository.get_by_id(enrollment.id)
+
+        # Фонова задача: імітація надсилання підтвердження
+        email = student.email or student.username
+        job_id = task_queue.create_job(work=lambda: send_confirmation(email))
+
+        return EnrollmentRepository.get_by_id(enrollment.id), job_id
 
     @staticmethod
     def change_status(enrollment, new_status):
-        """Зміна статусу не залежить від того, чи досі курс опублікований."""
         data = {"status": new_status}
         if new_status == Enrollment.Status.COMPLETED:
             data["completed_at"] = timezone.now()

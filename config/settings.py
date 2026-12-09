@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "learning_progress",
     "quizzes",
     "drf_spectacular",
+    "config.apps.ConfigAppConfig",
 ]
 
 MIDDLEWARE = [

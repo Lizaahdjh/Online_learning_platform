@@ -20,8 +20,10 @@ class TestEnrollInCourse:
         course = make_course(status="published")
         response = student_api.post(enroll_url(course))
         assert response.status_code == 201
-        assert response.data["student"] == student.id
-        assert response.data["status"] == "active"
+        # Перевіряємо вкладену структуру: registration + job_id
+        assert response.data["registration"]["student"] == student.id
+        assert response.data["registration"]["status"] == "active"
+        assert "job_id" in response.data
 
     def test_anonymous_gets_401(self, api, make_course):
         course = make_course(status="published")
@@ -29,7 +31,8 @@ class TestEnrollInCourse:
 
     def test_draft_course_returns_422(self, student_api, make_course):
         course = make_course()  # draft
-        assert student_api.post(enroll_url(course)).status_code == 422
+        response = student_api.post(enroll_url(course))
+        assert response.status_code == 422
 
     def test_teacher_cannot_enroll(self, teacher, make_course):
         course = make_course(status="published")
@@ -57,7 +60,7 @@ class TestEnrollInCourse:
         )
         response = student_api.post(enroll_url(course))
         assert response.status_code == 201
-        assert response.data["status"] == "active"
+        assert response.data["registration"]["status"] == "active"
         assert Enrollment.objects.count() == 1
 
 
