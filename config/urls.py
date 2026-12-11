@@ -17,26 +17,43 @@ router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
 router.register(r"lessons", LessonViewSet, basename="lesson")
 router.register(r"enrollments", EnrollmentViewSet, basename="enrollment")
-router.register(r"lesson-materials", LessonMaterialViewSet, basename="lesson-material")
+router.register(
+    r"lesson-materials",
+    LessonMaterialViewSet,
+    basename="lesson-material",
+)
 
-# Один шлях для обох методів (POST і GET) для обкладинки курсу
 course_cover = CourseCoverViewSet.as_view({"post": "create", "get": "retrieve"})
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", health_check, name="health"),
     path("jobs/<str:job_id>/", job_status, name="job-status"),
     path("api/", include(router.urls)),
-    path("api/courses/<int:course_pk>/cover/", course_cover, name="course-cover"),
+    path(
+        "api/courses/<int:course_pk>/cover/",
+        course_cover,
+        name="course-cover",
+    ),
 ]
+
 
 if settings.DEBUG:
     urlpatterns += [
-        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/schema/",
+            SpectacularAPIView.as_view(),
+            name="schema",
+        ),
         path(
             "api/docs/",
             SpectacularSwaggerView.as_view(url_name="schema"),
             name="swagger-ui",
         ),
     ]
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT,
+    )

@@ -5,7 +5,7 @@
 )
 from rest_framework import viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
 from config.mixins import ReadAfterWriteMixin
 from users.permissions import IsTeacherOrAdmin
@@ -20,56 +20,78 @@ from .serializers import (
 from .services import LessonService
 
 
-# ==========================================
-# 1. LessonViewSet (для уроків)
-# ==========================================
 @extend_schema_view(
     list=extend_schema(
         summary="Список уроків",
         description=(
             "Повертає пагінований список уроків. "
-            "Підтримує фільтри: `?course=`, `?lesson_type=`, `?is_published=`. "
-            "Пошук: `?search=`. Сортування: `?ordering=order`."
+            "Фільтри: ?course=, ?lesson_type=, ?is_published=. "
+            "Пошук: ?search=. Сортування: ?ordering=order."
         ),
     ),
     retrieve=extend_schema(
         summary="Деталі уроку",
-        description="Повертає урок із вкладеними матеріалами (1:N).",
+        description="Повертає урок із вкладеними навчальними матеріалами.",
+        responses={
+            200: LessonDetailSerializer,
+            404: OpenApiResponse(description="Урок не знайдено."),
+        },
     ),
     create=extend_schema(
         summary="Створити урок",
-        description="Створює новий урок. Доступно лише викладачам та адміністраторам.",
-        responses={201: LessonDetailSerializer},
+        description="Створює урок. Доступно викладачам та адміністраторам.",
+        responses={
+            201: LessonDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+        },
     ),
     update=extend_schema(
         summary="Оновити урок",
         description="Повне оновлення уроку (PUT).",
+        responses={
+            200: LessonDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Урок не знайдено."),
+        },
     ),
     partial_update=extend_schema(
-        summary="Часткове оновлення уроку",
+        summary="Частково оновити урок",
         description="Часткове оновлення уроку (PATCH).",
+        responses={
+            200: LessonDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Урок не знайдено."),
+        },
     ),
     destroy=extend_schema(
         summary="Видалити урок",
         description="Видаляє урок. Повертає 204 No Content.",
-        responses={204: None},
+        responses={
+            204: None,
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Урок не знайдено."),
+        },
     ),
 )
 class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
-    """
-    CRUD для уроків.
-    - list: без JOIN (course_id віддається як id);
-    - retrieve: + prefetch матеріалів (2 запити);
-    - create/update/destroy: окремий write-серіалізатор.
-    """
-
-    permission_classes = [IsAuthenticatedOrReadOnly]
     lookup_value_regex = "[0-9]+"
     filterset_fields = ["course", "lesson_type", "is_published"]
     search_fields = ["title", "description", "content"]
     ordering_fields = ["order", "duration_minutes", "created_at"]
     ordering = ["order", "id"]
     read_serializer_class = LessonDetailSerializer
+
+    def get_permissions(self):
+        if self.action in ["list", "retrieve"]:
+            return [IsAuthenticatedOrReadOnly()]
+        return [IsTeacherOrAdmin()]
 
     def get_queryset(self):
         return LessonService.get_queryset(detail=self.action == "retrieve")
@@ -89,43 +111,46 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.instance = LessonService.update_lesson(
-            serializer.instance, serializer.validated_data
+            serializer.instance,
+            serializer.validated_data,
         )
 
     def perform_destroy(self, instance):
         LessonService.delete_lesson(instance)
 
 
-# ==========================================
-# 2. LessonMaterialViewSet (для файлів)
-# ==========================================
 @extend_schema_view(
     list=extend_schema(
         summary="Список матеріалів уроків",
-        description="Повертає список файлів-матеріалів. Фільтр: `?lesson=`.",
+        description="Повертає список матеріалів. Фільтр: ?lesson=.",
     ),
     retrieve=extend_schema(
         summary="Деталі матеріалу",
-        description="Повертає метадані файлу (title, URL, uploaded_at).",
+        description="Повертає метадані матеріалу та URL файлу.",
     ),
     create=extend_schema(
         summary="Завантажити матеріал",
         description=(
-            "Завантажує файл матеріалу уроку. "
-            "Дозволені розширення: `.pdf`, `.mp4`, `.webm`. "
-            "Максимальний розмір: 50 MB."
+            "Завантажує файл через multipart/form-data. "
+            "Дозволені формати: PDF, MP4, WEBM. "
+            "Максимальний розмір задається FILE_UPLOAD_MAX_SIZE_MB."
         ),
-        # Явна схема, щоб Swagger показав кнопку "Choose File"
         request={
             "multipart/form-data": {
                 "type": "object",
                 "properties": {
-                    "lesson": {"type": "integer", "description": "ID уроку"},
-                    "title": {"type": "string", "description": "Назва матеріалу"},
+                    "lesson": {
+                        "type": "integer",
+                        "description": "ID уроку",
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Назва матеріалу",
+                    },
                     "file": {
                         "type": "string",
                         "format": "binary",
-                        "description": "Файл (PDF, MP4, WEBM)",
+                        "description": "Файл PDF, MP4 або WEBM",
                     },
                 },
                 "required": ["lesson", "title", "file"],
@@ -134,40 +159,42 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
         responses={
             201: LessonMaterialSerializer,
             400: OpenApiResponse(
-                description="Помилка валідації (розширення/розмір/тип файлу)."
+                description="Помилка перевірки формату, вмісту або розміру файлу."
+            ),
+            401: OpenApiResponse(description="Потрібна автентифікація."),
+            403: OpenApiResponse(
+                description="Доступно лише викладачам та адміністраторам."
             ),
         },
     ),
     update=extend_schema(
         summary="Оновити матеріал",
-        description="Оновлює назву файлу (без повторного завантаження).",
+        description="Оновлює дані матеріалу.",
     ),
     partial_update=extend_schema(
-        summary="Часткове оновлення матеріалу",
-        description="Часткове оновлення (PATCH).",
+        summary="Частково оновити матеріал",
+        description="Частково оновлює дані матеріалу.",
     ),
     destroy=extend_schema(
         summary="Видалити матеріал",
-        description="Видаляє матеріал. Повертає 204 No Content.",
+        description="Видаляє запис і фізичний файл.",
         responses={204: None},
     ),
 )
 class LessonMaterialViewSet(viewsets.ModelViewSet):
-    """
-    CRUD для матеріалів уроків (завантаження файлів).
-    Підтримує multipart/form-data через MultiPartParser.
-    """
-
     queryset = LessonMaterial.objects.select_related("lesson")
     serializer_class = LessonMaterialSerializer
     parser_classes = [MultiPartParser, FormParser]
     filterset_fields = ["lesson"]
 
     def get_permissions(self):
-        """
-        - list/retrieve: доступно всім авторизованим (студенти читають матеріали).
-        - create/update/partial_update/destroy: лише викладачам та адмінам.
-        """
         if self.action in ["list", "retrieve"]:
-            return [IsAuthenticated()]
+            return [IsAuthenticatedOrReadOnly()]
         return [IsTeacherOrAdmin()]
+
+    def perform_destroy(self, instance):
+        stored_file = instance.file
+        instance.delete()
+
+        if stored_file:
+            stored_file.delete(save=False)

@@ -84,8 +84,8 @@ View (ViewSet) → Service → Repository → Model / MySQL
 Клонуйте репозиторій і перейдіть до папки проєкту:
 
 ```bash
-git clone <repo-url>
-cd online_learning_django
+git clone https://github.com/Lizaahdjh/Online_learning_platform.git
+cd Online_learning_platform
 ```
 
 Створіть віртуальне середовище:
@@ -124,6 +124,8 @@ DB_USER=online_learning_user
 DB_PASSWORD=your-db-password
 DB_HOST=127.0.0.1
 DB_PORT=3306
+
+FILE_UPLOAD_MAX_SIZE_MB=50
 ```
 
 Згенерувати секретний ключ Django можна командою:
@@ -152,17 +154,31 @@ GRANT ALL PRIVILEGES ON `test\_%`.* TO 'online_learning_user'@'%';
 FLUSH PRIVILEGES;
 ```
 
+
+
 ### 4. Виконання міграцій і запуск сервера
 
 У кореневій папці проєкту виконайте:
 
 ```bash
+python manage.py check
+python manage.py showmigrations
 python manage.py migrate
 python manage.py createsuperuser
+python manage.py spectacular --file schema.yaml
+python -m pytest
 python manage.py runserver
 ```
 
 Після запуску сервер буде доступний за адресою `http://127.0.0.1:8000/`.
+
+## Пояснення тестової бази даних
+
+`pytest-django` створює окрему тестову базу даних на основі налаштування `DATABASES`.
+Для MySQL користувач бази повинен мати право створювати та видаляти тестову БД.
+Тестові файли зберігаються у тимчасовому каталозі та не повинні потрапляти
+до робочої папки `media/`.
+
 
 ### 5. Перевірка роботи
 

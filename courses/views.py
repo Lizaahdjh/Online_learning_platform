@@ -23,6 +23,48 @@ from .services import CourseService
 from .validators import validate_course_cover
 
 
+@extend_schema_view(
+    create=extend_schema(
+        responses={
+            201: CourseDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+        }
+    ),
+    retrieve=extend_schema(
+        responses={
+            200: CourseDetailSerializer,
+            404: OpenApiResponse(description="Курс не знайдено."),
+        }
+    ),
+    update=extend_schema(
+        responses={
+            200: CourseDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Курс не знайдено."),
+        }
+    ),
+    partial_update=extend_schema(
+        responses={
+            200: CourseDetailSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Курс не знайдено."),
+        }
+    ),
+    destroy=extend_schema(
+        responses={
+            204: None,
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            403: OpenApiResponse(description="Недостатньо прав."),
+            404: OpenApiResponse(description="Курс не знайдено."),
+        }
+    ),
+)
 class CourseViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     """
     CRUD для курсів. Контролер лише приймає/віддає HTTP:

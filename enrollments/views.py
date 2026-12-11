@@ -1,4 +1,10 @@
-﻿from rest_framework import status, viewsets
+﻿from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -19,6 +25,54 @@ from .serializers import (
 from .services import EnrollmentService
 
 
+@extend_schema_view(
+    list=extend_schema(
+        responses={
+            200: EnrollmentListSerializer(many=True),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+        }
+    ),
+    create=extend_schema(
+        responses={
+            201: EnrollmentCreateSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Курс або користувач не знайдений."),
+            409: OpenApiResponse(description="Користувач уже записаний на курс."),
+            422: OpenApiResponse(description="Порушення бізнес-правил."),
+        }
+    ),
+    retrieve=extend_schema(
+        responses={
+            200: EnrollmentListSerializer,
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Запис не знайдено."),
+        }
+    ),
+    update=extend_schema(
+        responses={
+            200: EnrollmentUpdateSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Запис не знайдено."),
+        }
+    ),
+    partial_update=extend_schema(
+        responses={
+            200: EnrollmentUpdateSerializer,
+            400: OpenApiResponse(description="Помилка валідації."),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Запис не знайдено."),
+        }
+    ),
+    destroy=extend_schema(
+        responses={
+            204: None,
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Запис не знайдено."),
+        }
+    ),
+)
 class EnrollmentViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     lookup_value_regex = "[0-9]+"
@@ -52,6 +106,22 @@ class EnrollmentViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         EnrollmentService.delete_enrollment(instance)
 
+    @extend_schema(
+        request=None,
+        responses={
+            201: inline_serializer(
+                name="EnrollInCourseResponse",
+                fields={
+                    "registration": EnrollmentListSerializer(),
+                    "job_id": serializers.UUIDField(),
+                },
+            ),
+            401: OpenApiResponse(description="Користувач не авторизований."),
+            404: OpenApiResponse(description="Курс не знайдено."),
+            409: OpenApiResponse(description="Користувач уже записаний на курс."),
+            422: OpenApiResponse(description="Порушення бізнес-правил."),
+        },
+    )
     @action(
         detail=False,
         methods=["post"],

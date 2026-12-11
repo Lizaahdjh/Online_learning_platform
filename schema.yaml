@@ -2,11 +2,11 @@ openapi: 3.0.3
 info:
   title: Online Learning System API
   version: 1.0.0
-  description: REST API для платформи онлайн-навчання (Етап 2).
+  description: REST API для платформи онлайн-навчання.
 paths:
   /api/courses/:
     get:
-      operationId: courses_list
+      operationId: api_courses_list
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
@@ -87,7 +87,7 @@ paths:
         schema:
           type: integer
       tags:
-      - courses
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -100,12 +100,12 @@ paths:
                 $ref: '#/components/schemas/PaginatedCourseListList'
           description: ''
     post:
-      operationId: courses_create
+      operationId: api_courses_create
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
       tags:
-      - courses
+      - api
       requestBody:
         content:
           application/json:
@@ -126,11 +126,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CourseWrite'
+                $ref: '#/components/schemas/CourseDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
   /api/courses/{course_pk}/cover/:
     get:
-      operationId: courses_cover_retrieve
+      operationId: api_courses_cover_retrieve
       description: Повертає файл обкладинки з правильним Content-Type.
       summary: Отримати обкладинку курсу
       parameters:
@@ -140,7 +146,7 @@ paths:
           type: integer
         required: true
       tags:
-      - courses
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -151,7 +157,7 @@ paths:
         '404':
           description: У курсу немає обкладинки.
     post:
-      operationId: courses_cover_create
+      operationId: api_courses_cover_create
       description: Завантажує обкладинку курсу (JPEG/PNG до 5 MB). Вимагає `multipart/form-data`
         з полем `image`.
       summary: Завантажити обкладинку курсу
@@ -162,13 +168,19 @@ paths:
           type: integer
         required: true
       tags:
-      - courses
+      - api
       requestBody:
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/CourseCoverUpload'
-        required: true
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Файл обкладинки (JPEG/PNG, до 5 MB)
+              required:
+              - image
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -184,7 +196,7 @@ paths:
           description: Курс не знайдено.
   /api/courses/{id}/:
     get:
-      operationId: courses_retrieve
+      operationId: api_courses_retrieve
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
@@ -196,7 +208,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - courses
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -208,8 +220,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/CourseDetail'
           description: ''
+        '404':
+          description: Курс не знайдено.
     put:
-      operationId: courses_update
+      operationId: api_courses_update
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
@@ -221,7 +235,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - courses
+      - api
       requestBody:
         content:
           application/json:
@@ -242,10 +256,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CourseWrite'
+                $ref: '#/components/schemas/CourseDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Курс не знайдено.
     patch:
-      operationId: courses_partial_update
+      operationId: api_courses_partial_update
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
@@ -257,7 +279,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - courses
+      - api
       requestBody:
         content:
           application/json:
@@ -277,10 +299,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CourseWrite'
+                $ref: '#/components/schemas/CourseDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Курс не знайдено.
     delete:
-      operationId: courses_destroy
+      operationId: api_courses_destroy
       description: |-
         CRUD для курсів. Контролер лише приймає/віддає HTTP:
         запити до БД — у CourseRepository, бізнес-правила — у CourseService.
@@ -292,16 +322,22 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - courses
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
       responses:
         '204':
           description: No response body
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Курс не знайдено.
   /api/courses/{id}/publish/:
     post:
-      operationId: courses_publish_create
+      operationId: api_courses_publish_create
       description: POST /api/courses/{id}/publish/ — опублікувати курс (потрібен ≥1
         урок).
       parameters:
@@ -312,7 +348,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - courses
+      - api
       requestBody:
         content:
           application/json:
@@ -337,7 +373,7 @@ paths:
           description: ''
   /api/enrollments/:
     get:
-      operationId: enrollments_list
+      operationId: api_enrollments_list
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
@@ -388,7 +424,7 @@ paths:
         schema:
           type: integer
       tags:
-      - enrollments
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -399,13 +435,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedEnrollmentListList'
           description: ''
+        '401':
+          description: Користувач не авторизований.
     post:
-      operationId: enrollments_create
+      operationId: api_enrollments_create
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
       tags:
-      - enrollments
+      - api
       requestBody:
         content:
           application/json:
@@ -428,9 +466,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/EnrollmentCreate'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Курс або користувач не знайдений.
+        '409':
+          description: Користувач уже записаний на курс.
+        '422':
+          description: Порушення бізнес-правил.
   /api/enrollments/{id}/:
     get:
-      operationId: enrollments_retrieve
+      operationId: api_enrollments_retrieve
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
@@ -442,7 +490,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - enrollments
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -453,8 +501,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/EnrollmentList'
           description: ''
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Запис не знайдено.
     put:
-      operationId: enrollments_update
+      operationId: api_enrollments_update
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
@@ -466,7 +518,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - enrollments
+      - api
       requestBody:
         content:
           application/json:
@@ -488,8 +540,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/EnrollmentUpdate'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Запис не знайдено.
     patch:
-      operationId: enrollments_partial_update
+      operationId: api_enrollments_partial_update
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
@@ -501,7 +559,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - enrollments
+      - api
       requestBody:
         content:
           application/json:
@@ -523,8 +581,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/EnrollmentUpdate'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Запис не знайдено.
     delete:
-      operationId: enrollments_destroy
+      operationId: api_enrollments_destroy
       description: |-
         Після створення/оновлення повертає об'єкт через read-серіалізатор,
         щоб у відповіді були всі обчислювані поля (lessons_count, lessons тощо).
@@ -536,19 +600,24 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - enrollments
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
       responses:
         '204':
           description: No response body
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Запис не знайдено.
   /api/enrollments/course/{course_id}/:
     post:
-      operationId: enrollments_course_create
+      operationId: api_enrollments_course_create
       description: |-
         POST /api/enrollments/course/{course_id}/
         Вкладений endpoint: записати поточного користувача на курс.
+        Повертає registration + job_id.
       parameters:
       - in: path
         name: course_id
@@ -557,33 +626,29 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - enrollments
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EnrollmentList'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EnrollmentList'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EnrollmentList'
-        required: true
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
       responses:
-        '200':
+        '201':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EnrollmentList'
+                $ref: '#/components/schemas/EnrollInCourseResponse'
           description: ''
+        '401':
+          description: Користувач не авторизований.
+        '404':
+          description: Курс не знайдено.
+        '409':
+          description: Користувач уже записаний на курс.
+        '422':
+          description: Порушення бізнес-правил.
   /api/lesson-materials/:
     get:
-      operationId: lesson_materials_list
-      description: 'Повертає список файлів-матеріалів. Фільтр: `?lesson=`.'
+      operationId: api_lesson_materials_list
+      description: 'Повертає список матеріалів. Фільтр: ?lesson=.'
       summary: Список матеріалів уроків
       parameters:
       - in: query
@@ -615,10 +680,11 @@ paths:
         schema:
           type: string
       tags:
-      - lesson-materials
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -627,12 +693,12 @@ paths:
                 $ref: '#/components/schemas/PaginatedLessonMaterialList'
           description: ''
     post:
-      operationId: lesson_materials_create
-      description: 'Завантажує файл матеріалу уроку. Дозволені розширення: `.pdf`,
-        `.mp4`, `.webm`. Максимальний розмір: 50 MB.'
+      operationId: api_lesson_materials_create
+      description: 'Завантажує файл через multipart/form-data. Дозволені формати:
+        PDF, MP4, WEBM. Максимальний розмір задається FILE_UPLOAD_MAX_SIZE_MB.'
       summary: Завантажити матеріал
       tags:
-      - lesson-materials
+      - api
       requestBody:
         content:
           multipart/form-data:
@@ -648,7 +714,7 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Файл (PDF, MP4, WEBM)
+                  description: Файл PDF, MP4 або WEBM
               required:
               - lesson
               - title
@@ -664,11 +730,15 @@ paths:
                 $ref: '#/components/schemas/LessonMaterial'
           description: ''
         '400':
-          description: Помилка валідації (розширення/розмір/тип файлу).
+          description: Помилка перевірки формату, вмісту або розміру файлу.
+        '401':
+          description: Потрібна автентифікація.
+        '403':
+          description: Доступно лише викладачам та адміністраторам.
   /api/lesson-materials/{id}/:
     get:
-      operationId: lesson_materials_retrieve
-      description: Повертає метадані файлу (title, URL, uploaded_at).
+      operationId: api_lesson_materials_retrieve
+      description: Повертає метадані матеріалу та URL файлу.
       summary: Деталі матеріалу
       parameters:
       - in: path
@@ -678,10 +748,11 @@ paths:
         description: A unique integer value identifying this Навчальний матеріал.
         required: true
       tags:
-      - lesson-materials
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -690,8 +761,8 @@ paths:
                 $ref: '#/components/schemas/LessonMaterial'
           description: ''
     put:
-      operationId: lesson_materials_update
-      description: Оновлює назву файлу (без повторного завантаження).
+      operationId: api_lesson_materials_update
+      description: Оновлює дані матеріалу.
       summary: Оновити матеріал
       parameters:
       - in: path
@@ -701,7 +772,7 @@ paths:
         description: A unique integer value identifying this Навчальний матеріал.
         required: true
       tags:
-      - lesson-materials
+      - api
       requestBody:
         content:
           multipart/form-data:
@@ -722,9 +793,9 @@ paths:
                 $ref: '#/components/schemas/LessonMaterial'
           description: ''
     patch:
-      operationId: lesson_materials_partial_update
-      description: Часткове оновлення (PATCH).
-      summary: Часткове оновлення матеріалу
+      operationId: api_lesson_materials_partial_update
+      description: Частково оновлює дані матеріалу.
+      summary: Частково оновити матеріал
       parameters:
       - in: path
         name: id
@@ -733,7 +804,7 @@ paths:
         description: A unique integer value identifying this Навчальний матеріал.
         required: true
       tags:
-      - lesson-materials
+      - api
       requestBody:
         content:
           multipart/form-data:
@@ -753,8 +824,8 @@ paths:
                 $ref: '#/components/schemas/LessonMaterial'
           description: ''
     delete:
-      operationId: lesson_materials_destroy
-      description: Видаляє матеріал. Повертає 204 No Content.
+      operationId: api_lesson_materials_destroy
+      description: Видаляє запис і фізичний файл.
       summary: Видалити матеріал
       parameters:
       - in: path
@@ -764,7 +835,7 @@ paths:
         description: A unique integer value identifying this Навчальний матеріал.
         required: true
       tags:
-      - lesson-materials
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -773,9 +844,9 @@ paths:
           description: No response body
   /api/lessons/:
     get:
-      operationId: lessons_list
-      description: 'Повертає пагінований список уроків. Підтримує фільтри: `?course=`,
-        `?lesson_type=`, `?is_published=`. Пошук: `?search=`. Сортування: `?ordering=order`.'
+      operationId: api_lessons_list
+      description: 'Повертає пагінований список уроків. Фільтри: ?course=, ?lesson_type=,
+        ?is_published=. Пошук: ?search=. Сортування: ?ordering=order.'
       summary: Список уроків
       parameters:
       - in: query
@@ -822,7 +893,7 @@ paths:
         schema:
           type: string
       tags:
-      - lessons
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -835,11 +906,11 @@ paths:
                 $ref: '#/components/schemas/PaginatedLessonListList'
           description: ''
     post:
-      operationId: lessons_create
-      description: Створює новий урок. Доступно лише викладачам та адміністраторам.
+      operationId: api_lessons_create
+      description: Створює урок. Доступно викладачам та адміністраторам.
       summary: Створити урок
       tags:
-      - lessons
+      - api
       requestBody:
         content:
           application/json:
@@ -862,10 +933,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
   /api/lessons/{id}/:
     get:
-      operationId: lessons_retrieve
-      description: Повертає урок із вкладеними матеріалами (1:N).
+      operationId: api_lessons_retrieve
+      description: Повертає урок із вкладеними навчальними матеріалами.
       summary: Деталі уроку
       parameters:
       - in: path
@@ -875,7 +952,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - lessons
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -887,8 +964,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/LessonDetail'
           description: ''
+        '404':
+          description: Урок не знайдено.
     put:
-      operationId: lessons_update
+      operationId: api_lessons_update
       description: Повне оновлення уроку (PUT).
       summary: Оновити урок
       parameters:
@@ -899,7 +978,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - lessons
+      - api
       requestBody:
         content:
           application/json:
@@ -920,12 +999,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LessonWrite'
+                $ref: '#/components/schemas/LessonDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Урок не знайдено.
     patch:
-      operationId: lessons_partial_update
+      operationId: api_lessons_partial_update
       description: Часткове оновлення уроку (PATCH).
-      summary: Часткове оновлення уроку
+      summary: Частково оновити урок
       parameters:
       - in: path
         name: id
@@ -934,7 +1021,7 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - lessons
+      - api
       requestBody:
         content:
           application/json:
@@ -954,10 +1041,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LessonWrite'
+                $ref: '#/components/schemas/LessonDetail'
           description: ''
+        '400':
+          description: Помилка валідації.
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Урок не знайдено.
     delete:
-      operationId: lessons_destroy
+      operationId: api_lessons_destroy
       description: Видаляє урок. Повертає 204 No Content.
       summary: Видалити урок
       parameters:
@@ -968,24 +1063,90 @@ paths:
           pattern: ^[0-9]+$
         required: true
       tags:
-      - lessons
+      - api
       security:
       - basicAuth: []
       - cookieAuth: []
       responses:
         '204':
           description: No response body
+        '401':
+          description: Користувач не авторизований.
+        '403':
+          description: Недостатньо прав.
+        '404':
+          description: Урок не знайдено.
+  /jobs/{job_id}/:
+    get:
+      operationId: jobs_retrieve
+      description: Повертає поточний статус завдання за його UUID.
+      summary: Отримання статусу фонового завдання
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - jobs
+      security:
+      - basicAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                required:
+                - job_id
+                - status
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: Invalid UUID.
+                required:
+                - detail
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: about:blank
+                  title:
+                    type: string
+                    example: Ресурс не знайдено
+                  status:
+                    type: integer
+                    example: 404
+                  detail:
+                    type: string
+                    example: Job ... not found.
+                required:
+                - type
+                - title
+                - status
+                - detail
+          description: ''
 components:
   schemas:
-    CourseCoverUpload:
-      type: object
-      properties:
-        image:
-          type: string
-          format: uri
-          description: Файл обкладинки (JPEG/PNG, до 5 MB)
-      required:
-      - image
     CourseDetail:
       type: object
       properties:
@@ -1178,6 +1339,17 @@ components:
       - description
       - teacher
       - title
+    EnrollInCourseResponse:
+      type: object
+      properties:
+        registration:
+          $ref: '#/components/schemas/EnrollmentList'
+        job_id:
+          type: string
+          format: uuid
+      required:
+      - job_id
+      - registration
     EnrollmentCreate:
       type: object
       description: 'Створення: лише student + course. Бізнес-правила — в EnrollmentService.'

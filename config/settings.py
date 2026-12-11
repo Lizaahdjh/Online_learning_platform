@@ -137,7 +137,7 @@ STATIC_URL = "static/"
 
 # Завантажені файли (ImageField / FileField). Без MEDIA_ROOT файли
 # потрапляли б у поточну директорію.
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # Email
@@ -147,7 +147,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Online Learning System API",
-    "DESCRIPTION": "REST API для платформи онлайн-навчання (Етап 2).",
+    "DESCRIPTION": "REST API для платформи онлайн-навчання.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
@@ -208,7 +208,7 @@ REST_FRAMEWORK = {
 # ==========================================
 # Розмір завантажуваних файлів (Практична 8)
 # ==========================================
-FILE_UPLOAD_MAX_SIZE_MB = int(os.getenv("FILE_UPLOAD_MAX_SIZE_MB", "10"))
+FILE_UPLOAD_MAX_SIZE_MB = int(os.getenv("FILE_UPLOAD_MAX_SIZE_MB", "50"))
 
 # ==========================================
 # Налаштування для різних середовищ
