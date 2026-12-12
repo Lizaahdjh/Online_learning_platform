@@ -100,9 +100,15 @@ class Course(models.Model):
         verbose_name_plural = "Курси"
         ordering = ("-created_at",)
         indexes = [
+            # Існуючі індекси
             models.Index(fields=["status", "price"], name="course_status_price_idx"),
             models.Index(
                 fields=["teacher", "status"], name="course_teacher_status_idx"
+            ),
+            # Новий: для запиту WHERE status + ORDER BY created_at DESC, id DESC
+            models.Index(
+                fields=["status", "created_at", "id"],
+                name="course_status_created_idx",
             ),
         ]
 

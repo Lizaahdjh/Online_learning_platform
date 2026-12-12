@@ -169,7 +169,6 @@ class CourseCoverViewSet(viewsets.ViewSet):
                 {"detail": "Курс не знайдено."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        # Перевірка прав: лише teacher/admin
         if not request.user.is_authenticated or request.user.role not in [
             "teacher",
             "admin",

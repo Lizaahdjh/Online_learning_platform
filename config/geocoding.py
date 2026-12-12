@@ -1,7 +1,9 @@
+import hashlib
 import logging
 from dataclasses import dataclass
 
 import requests
+from django.conf import settings
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
@@ -18,34 +20,36 @@ def _normalize_address(address: str) -> str:
 
 
 def _cache_key(address: str) -> str:
-    # Транслітерація кирилиці для безпечного ключа кешу
     normalized = _normalize_address(address)
     safe = normalized.encode("ascii", "ignore").decode("ascii")
     if not safe:
-        # Якщо після транслітерації нічого не залишилося — використовуємо hash
-        import hashlib
-
         safe = hashlib.md5(normalized.encode("utf-8")).hexdigest()
     return f"geocoding:{safe}"
 
 
 def geocode_address(address: str) -> Coordinates | None:
-    """
-    Геокодує адресу через Nominatim (OpenStreetMap).
-    Без API-ключа. Обмеження: 1 запит/сек, User-Agent обов'язковий.
-    """
+    """Геокодує адресу через Nominatim (OpenStreetMap)."""
     if not address or not address.strip():
         return None
 
+    cache_enabled = getattr(settings, "CACHE_ENABLED", True)
+    cache_ttl = getattr(settings, "CACHE_TTL_S", 3600)
+    negative_ttl = min(cache_ttl // 6, 600)
+
     key = _cache_key(address)
-    cached = cache.get(key)
-    if cached is not None:
-        return None if cached == "__not_found__" else cached
+    if cache_enabled:
+        cached = cache.get(key)
+        if cached is not None:
+            return None if cached == "__not_found__" else cached
 
     url = "https://nominatim.openstreetmap.org/search"
     params = {"q": address, "format": "json", "limit": 1}
     headers = {
-        "User-Agent": "OnlineLearningPlatform/1.0 (https://github.com/Lizaahdjh/Online_learning_platform)"
+        "User-Agent": getattr(
+            settings,
+            "GEOCODING_USER_AGENT",
+            "OnlineLearningPlatform/1.0 (https://github.com/Lizaahdjh/Online_learning_platform)",
+        )
     }
 
     try:
@@ -54,18 +58,23 @@ def geocode_address(address: str) -> Coordinates | None:
         response.raise_for_status()
         data = response.json()
         if not data:
-            cache.set(key, "__not_found__", timeout=600)  # 10 хв
+            if cache_enabled:
+                cache.set(key, "__not_found__", timeout=negative_ttl)
             return None
         first = data[0]
         coords = Coordinates(
             latitude=float(first["lat"]),
             longitude=float(first["lon"]),
         )
-        cache.set(key, coords, timeout=3600)  # 60 хв
+        if cache_enabled:
+            cache.set(key, coords, timeout=cache_ttl)
         return coords
     except requests.Timeout:
         logger.warning("Nominatim timeout for: %s", address)
         return None
     except requests.RequestException as exc:
         logger.warning("Nominatim failed for %s: %s", address, exc)
+        return None
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        logger.warning("Nominatim invalid response for %s: %s", address, exc)
         return None

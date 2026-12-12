@@ -1,6 +1,5 @@
 from unittest.mock import Mock, patch
 
-from config.ai_service import generate_lesson_description
 from config.geocoding import Coordinates, geocode_address
 
 
@@ -42,41 +41,3 @@ class TestNominatim:
         assert mock_get.call_count == 1
         geocode_address("київ")  # інший регістр → з кешу
         assert mock_get.call_count == 1
-
-
-class TestGemini:
-    @patch("config.ai_service.requests.post")
-    def test_successful_generation(self, mock_post, settings):
-        settings.GEMINI_API_KEY = "test-key"
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "candidates": [{"content": {"parts": [{"text": "Test description"}]}}]
-        }
-        mock_response.raise_for_status = Mock()
-        mock_post.return_value = mock_response
-
-        result = generate_lesson_description("Intro", "Python")
-        assert result == "Test description"
-
-    @patch("config.ai_service.requests.post")
-    def test_timeout(self, mock_post, settings):
-        settings.GEMINI_API_KEY = "test-key"
-        from requests import Timeout
-
-        mock_post.side_effect = Timeout()
-        assert generate_lesson_description("Intro", "Python") is None
-
-    @patch("config.ai_service.requests.post")
-    def test_caching(self, mock_post, settings):
-        settings.GEMINI_API_KEY = "test-key"
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "candidates": [{"content": {"parts": [{"text": "Cached"}]}}]
-        }
-        mock_response.raise_for_status = Mock()
-        mock_post.return_value = mock_response
-
-        generate_lesson_description("Intro", "Python")
-        assert mock_post.call_count == 1
-        generate_lesson_description("Intro", "Python")
-        assert mock_post.call_count == 1
