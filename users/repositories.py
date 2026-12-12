@@ -15,6 +15,10 @@ class UserRepository:
         return User.objects.filter(username=username).first()
 
     @staticmethod
+    def get_by_email(email: str):
+        return User.objects.filter(email__iexact=email).first()
+
+    @staticmethod
     def get_by_role(role):
         return User.objects.filter(role=role)
 
