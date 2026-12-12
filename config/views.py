@@ -1,7 +1,5 @@
 from uuid import UUID
 
-from django.db import connection
-from django.db.utils import OperationalError
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from drf_spectacular.utils import extend_schema
@@ -10,25 +8,24 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from config.background_jobs import task_queue
+from config.health import HealthService
 
 
 @require_GET
 def health_check(request):
-    """Перевірка стану застосунку та підключення до бази даних."""
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
-            cursor.fetchone()
-    except OperationalError:
-        return JsonResponse(
-            {"status": "error", "database": "unavailable"},
-            status=503,
-        )
+    """Службовий endpoint: застосунок живий і БД відповідає."""
+    body, http_status = HealthService.status()
+    return JsonResponse(body, status=http_status)
 
-    return JsonResponse(
-        {"status": "ok", "database": "ok"},
-        status=200,
-    )
+
+def _not_found_problem(job_id: str) -> dict:
+    """Формує RFC 7807-проблему для відсутнього job."""
+    return {
+        "type": "about:blank",
+        "title": "Ресурс не знайдено",
+        "status": 404,
+        "detail": f"Job {job_id} not found.",
+    }
 
 
 @extend_schema(
@@ -73,22 +70,18 @@ def job_status(request, job_id):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    status_value = task_queue.get_status(job_uuid)
+    entry = task_queue.get_full_status(job_uuid)
 
-    if status_value is None:
+    if entry is None:
         return Response(
-            {
-                "type": "about:blank",
-                "title": "Ресурс не знайдено",
-                "status": 404,
-                "detail": f"Job {job_id} not found.",
-            },
+            _not_found_problem(job_id),
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    return Response(
-        {
-            "job_id": job_id,
-            "status": status_value.value,
-        }
-    )
+    result = {
+        "job_id": job_id,
+        "status": entry["status"].value,
+    }
+    if entry.get("error"):
+        result["error"] = entry["error"]
+    return Response(result)

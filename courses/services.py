@@ -68,6 +68,8 @@ class CourseService:
             raise CourseNotFoundError(f"Курс зі slug={slug} не знайдено.")
         return course
 
+    # === Приватні перевірки (DRY) ===
+
     @staticmethod
     def _ensure_teacher(teacher):
         if teacher.role not in TEACHING_ROLES:
@@ -87,37 +89,42 @@ class CourseService:
         return None, None
 
     @staticmethod
-    def create_course(data):
-        logger.info("Creating course: %s", data.get("title"))
-        if not data.get("title"):
-            raise InvalidCourseDataError("Назва курсу обов'язкова.")
-        if not data.get("category"):
-            raise InvalidCourseDataError("Категорія обов'язкова.")
-        if not data.get("teacher"):
-            raise InvalidCourseDataError("Викладач обов'язковий.")
-        if data.get("price", 0) < 0:
+    def _validate_course_data(data, is_create=False):
+        """Спільна валідація для create/update."""
+        if is_create:
+            if not data.get("title"):
+                raise InvalidCourseDataError("Назва курсу обов'язкова.")
+            if not data.get("category"):
+                raise InvalidCourseDataError("Категорія обов'язкова.")
+            if not data.get("teacher"):
+                raise InvalidCourseDataError("Викладач обов'язковий.")
+        if "teacher" in data:
+            CourseService._ensure_teacher(data["teacher"])
+        if "price" in data and data["price"] < 0:
             raise InvalidCourseDataError("Вартість не може бути від'ємною.")
-        CourseService._ensure_teacher(data["teacher"])
 
-        latitude, longitude = CourseService._resolve_coordinates(
-            data.get("location", "")
-        )
+    @staticmethod
+    def _apply_geocoding(data, location):
+        """Геокодує location і записує latitude/longitude у data."""
+        latitude, longitude = CourseService._resolve_coordinates(location)
         data["latitude"] = latitude
         data["longitude"] = longitude
+        return data
 
+    # === Публічні методи ===
+
+    @staticmethod
+    def create_course(data):
+        logger.info("Creating course: %s", data.get("title"))
+        CourseService._validate_course_data(data, is_create=True)
+        CourseService._apply_geocoding(data, data.get("location", ""))
         return CourseRepository.create(data)
 
     @staticmethod
     def update_course(course, data):
-        if "teacher" in data:
-            CourseService._ensure_teacher(data["teacher"])
-
-        # Якщо location змінилася — геокодуємо заново
+        CourseService._validate_course_data(data, is_create=False)
         if "location" in data and data["location"] != course.location:
-            latitude, longitude = CourseService._resolve_coordinates(data["location"])
-            data["latitude"] = latitude
-            data["longitude"] = longitude
-
+            CourseService._apply_geocoding(data, data["location"])
         return CourseRepository.update(course, data)
 
     @staticmethod
