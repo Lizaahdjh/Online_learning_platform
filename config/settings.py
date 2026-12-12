@@ -265,3 +265,26 @@ if not (1 <= FILE_UPLOAD_MAX_SIZE_MB <= 100):
         f"FILE_UPLOAD_MAX_SIZE_MB must be between 1 and 100. "
         f"Current value: {FILE_UPLOAD_MAX_SIZE_MB}"
     )
+
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
+LLM_BASE_URL = os.getenv(
+    "LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+)
+LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_TIMEOUT_S = int(os.getenv("LLM_TIMEOUT_S", "15"))
+
+CACHE_ENABLED = os.getenv("CACHE_ENABLED", "1") == "1"
+CACHE_TTL_S = int(os.getenv("CACHE_TTL_S", "3600"))
+
+
+if LLM_PROVIDER == "openai_compat" and not LLM_API_KEY.strip():
+    raise ValueError(
+        "LLM_API_KEY is required when LLM_PROVIDER=openai_compat. "
+        "Get it at https://ai.google.dev/"
+    )
+
+GEOCODING_USER_AGENT = os.getenv(
+    "GEOCODING_USER_AGENT",
+    "OnlineLearningPlatform/1.0 (https://github.com/Lizaahdjh/Online_learning_platform)",
+)

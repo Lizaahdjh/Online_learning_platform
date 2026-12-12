@@ -2,6 +2,7 @@ import shutil
 import tempfile
 
 import pytest
+from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APIClient
 
@@ -20,6 +21,14 @@ def use_temp_media_root():
     with override_settings(MEDIA_ROOT=temp_dir):
         yield
     shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    """Очищає кеш перед кожним тестом (щоб уникнути впливу між тестами)."""
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture

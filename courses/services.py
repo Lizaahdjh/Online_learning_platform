@@ -1,5 +1,6 @@
 import logging
 
+from config.geocoding import geocode_address
 from users.models import User
 
 from .exceptions import (
@@ -41,7 +42,6 @@ class CategoryService:
 class CourseService:
     @staticmethod
     def get_queryset(detail=False):
-        """Queryset для контролера (фільтри/пагінацію додає DRF)."""
         if detail:
             return CourseRepository.detail_queryset()
         return CourseRepository.list_queryset()
@@ -77,6 +77,16 @@ class CourseService:
             )
 
     @staticmethod
+    def _resolve_coordinates(location: str):
+        """Геокодує location. Повертає (latitude, longitude)."""
+        if not location or not location.strip():
+            return None, None
+        coordinates = geocode_address(location)
+        if coordinates:
+            return coordinates.latitude, coordinates.longitude
+        return None, None
+
+    @staticmethod
     def create_course(data):
         logger.info("Creating course: %s", data.get("title"))
         if not data.get("title"):
@@ -88,18 +98,30 @@ class CourseService:
         if data.get("price", 0) < 0:
             raise InvalidCourseDataError("Вартість не може бути від'ємною.")
         CourseService._ensure_teacher(data["teacher"])
+
+        latitude, longitude = CourseService._resolve_coordinates(
+            data.get("location", "")
+        )
+        data["latitude"] = latitude
+        data["longitude"] = longitude
+
         return CourseRepository.create(data)
 
     @staticmethod
     def update_course(course, data):
         if "teacher" in data:
             CourseService._ensure_teacher(data["teacher"])
+
+        # Якщо location змінилася — геокодуємо заново
+        if "location" in data and data["location"] != course.location:
+            latitude, longitude = CourseService._resolve_coordinates(data["location"])
+            data["latitude"] = latitude
+            data["longitude"] = longitude
+
         return CourseRepository.update(course, data)
 
     @staticmethod
     def delete_course(course):
-        # Каскад видалив би записи студентів і їхній прогрес без жодного
-        # попередження, тому видалення курсу із записами забороняємо (409).
         if CourseRepository.has_enrollments(course):
             raise CourseHasEnrollmentsError(
                 "Не можна видалити курс, на який є записи студентів."

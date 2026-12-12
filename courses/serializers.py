@@ -36,9 +36,12 @@ class CourseListSerializer(serializers.ModelSerializer):
             "duration_hours",
             "status",
             "lessons_count",
+            "location",
+            "latitude",
+            "longitude",
             "created_at",
         ]
-        read_only_fields = ["id", "slug", "created_at"]
+        read_only_fields = ["id", "slug", "latitude", "longitude", "created_at"]
 
 
 class CourseDetailSerializer(CourseListSerializer):
@@ -67,7 +70,8 @@ class CourseWriteSerializer(serializers.ModelSerializer):
             "price",
             "duration_hours",
             "status",
-            "image",  # додано поле image
+            "image",
+            "location",
         ]
 
     def validate_title(self, value):

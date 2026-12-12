@@ -1,12 +1,18 @@
-﻿from drf_spectacular.utils import (
+﻿import logging
+
+from drf_spectacular.utils import (
     OpenApiResponse,
     extend_schema,
     extend_schema_view,
 )
-from rest_framework import viewsets
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.response import Response
 
+from config.background_jobs import task_queue
+from config.llm_service import call_llm
 from config.mixins import ReadAfterWriteMixin
 from users.permissions import IsTeacherOrAdmin
 
@@ -18,6 +24,8 @@ from .serializers import (
     LessonWriteSerializer,
 )
 from .services import LessonService
+
+logger = logging.getLogger(__name__)
 
 
 @extend_schema_view(
@@ -91,6 +99,8 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ["list", "retrieve"]:
             return [IsAuthenticatedOrReadOnly()]
+        if self.action in ["create", "update", "partial_update", "destroy"]:
+            return [IsTeacherOrAdmin()]
         return [IsTeacherOrAdmin()]
 
     def get_queryset(self):
@@ -118,6 +128,50 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         LessonService.delete_lesson(instance)
 
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="generate-description",
+        url_name="generate-description",
+        permission_classes=[IsTeacherOrAdmin],
+    )
+    def generate_description(self, request, pk=None):
+        """
+        POST /api/lessons/{id}/generate-description/
+        Запускає фонову генерацію опису уроку через LLM (Gemini).
+        Повертає job_id та статус pending.
+        """
+        lesson = self.get_object()
+        title = lesson.title
+        topic = lesson.content[:200] if lesson.content else "загальна тема"
+        lesson_id = lesson.id
+
+        def work():
+            prompt = (
+                f"Напиши короткий опис (2-3 речення) для уроку '{title}' "
+                f"на тему '{topic}'. Мова: українська."
+            )
+            result = call_llm(prompt, max_tokens=300)
+            if result.success and result.text:
+                # Оновлюємо опис через LessonService (або напряму)
+                from .models import Lesson as LessonModel
+
+                try:
+                    obj = LessonModel.objects.get(pk=lesson_id)
+                    obj.description = result.text
+                    obj.save(update_fields=["description"])
+                    logger.info("Lesson %s description updated via LLM.", lesson_id)
+                except LessonModel.DoesNotExist:
+                    logger.warning("Lesson %s no longer exists.", lesson_id)
+            else:
+                logger.warning("LLM failed for lesson %s: %s", lesson_id, result.error)
+
+        job_id = task_queue.create_job(work=work)
+        return Response(
+            {"job_id": str(job_id), "status": "pending"},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -139,14 +193,8 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
             "multipart/form-data": {
                 "type": "object",
                 "properties": {
-                    "lesson": {
-                        "type": "integer",
-                        "description": "ID уроку",
-                    },
-                    "title": {
-                        "type": "string",
-                        "description": "Назва матеріалу",
-                    },
+                    "lesson": {"type": "integer", "description": "ID уроку"},
+                    "title": {"type": "string", "description": "Назва матеріалу"},
                     "file": {
                         "type": "string",
                         "format": "binary",

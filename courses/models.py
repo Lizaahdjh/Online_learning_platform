@@ -82,6 +82,16 @@ class Course(models.Model):
         default=Status.DRAFT,
         verbose_name="Статус",
     )
+
+    # === Геокодування (Практична 10) ===
+    location = models.CharField(
+        max_length=500,
+        blank=True,
+        verbose_name="Місце проведення",
+    )
+    latitude = models.FloatField(null=True, blank=True, verbose_name="Широта")
+    longitude = models.FloatField(null=True, blank=True, verbose_name="Довгота")
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -89,11 +99,21 @@ class Course(models.Model):
         verbose_name = "Курс"
         verbose_name_plural = "Курси"
         ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=["status", "price"], name="course_status_price_idx"),
+            models.Index(
+                fields=["teacher", "status"], name="course_teacher_status_idx"
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = _unique_slug(Course, self.title, 220, self.pk)
         super().save(*args, **kwargs)
+
+    def is_online(self):
+        """Курс вважається онлайн, якщо не вказано location."""
+        return not self.location
 
     def __str__(self):
         return self.title
