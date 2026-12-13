@@ -4,6 +4,18 @@ from uuid import uuid4
 import pytest
 
 from config.background_jobs import BackgroundJobStatus, task_queue
+from config.background_worker import BackgroundTaskWorker
+
+
+@pytest.fixture(scope="module", autouse=True)
+def start_background_worker():
+    worker = BackgroundTaskWorker()
+    worker.start()
+
+    yield
+
+    worker.stop()
+    worker.join(timeout=3)
 
 
 def wait_for_status(job_id, expected_status, timeout=5):

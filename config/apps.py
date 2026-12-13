@@ -8,11 +8,12 @@ class ConfigAppConfig(AppConfig):
     name = "config"
 
     def ready(self):
-        # Запускаємо фоновий обробник лише в runserver (не в тестах)
-        if os.environ.get("RUN_MAIN") == "true" or not os.environ.get(
-            "PYTEST_CURRENT_TEST"
-        ):
-            from config.background_worker import background_worker
+        # Запускаємо worker ТІЛЬКИ при `python manage.py runserver`
+        # і ТІЛЬКИ в дочірньому процесі (RUN_MAIN == "true")
+        if os.environ.get("RUN_MAIN") != "true":
+            return
 
-            if not background_worker.is_alive():
-                background_worker.start()
+        from config.background_worker import background_worker
+
+        if not background_worker.is_alive():
+            background_worker.start()

@@ -17,6 +17,10 @@ class BackgroundJobStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class QueueFullError(Exception):
+    """Черга переповнена."""
+
+
 @dataclass
 class Job:
     job_id: uuid.UUID
@@ -29,25 +33,42 @@ class BackgroundTaskQueue:
     """Черга фонових задач (аналог Channel<T> у C#)."""
 
     def __init__(self, capacity: int = 100):
-        self._queue = queue.Queue(maxsize=capacity)
+        self._queue: queue.Queue = queue.Queue(maxsize=capacity)
         self._statuses: dict[uuid.UUID, dict] = {}
         self._lock = threading.Lock()
 
     def create_job(self, work: Callable[[], None]) -> uuid.UUID:
-        """Створює задачу, зберігає її в черзі та повертає job_id."""
+        """Створює задачу, кладе в чергу неблокуюче і повертає job_id."""
         job_id = uuid.uuid4()
+        job = Job(job_id=job_id, work=work)
+
         with self._lock:
             self._statuses[job_id] = {
                 "status": BackgroundJobStatus.PENDING,
                 "error": None,
             }
-        job = Job(job_id=job_id, work=work)
-        self._queue.put(job)
+
+        try:
+            self._queue.put_nowait(job)
+        except queue.Full as exc:
+            with self._lock:
+                self._statuses.pop(job_id, None)
+
+            logger.warning("Background queue is full. Job %s rejected.", job_id)
+            raise QueueFullError(
+                "Черга фонових задач переповнена. Спробуйте пізніше."
+            ) from exc
+
         return job_id
 
-    def dequeue(self) -> Job:
-        """Бере задачу з черги (блокує, якщо порожня)."""
-        return self._queue.get()
+    def dequeue(self, timeout: float = 1.0) -> Job | None:
+        """Бере задачу з черги. Повертає None для сигналу зупинки."""
+        item = self._queue.get(timeout=timeout)
+
+        if item is None:
+            return None
+
+        return item
 
     def set_status(
         self,
@@ -60,7 +81,6 @@ class BackgroundTaskQueue:
                 self._statuses[job_id] = {"status": status, "error": None}
             else:
                 self._statuses[job_id]["status"] = status
-            # Оновлюємо error лише якщо передано нове значення
             if error is not None:
                 self._statuses[job_id]["error"] = error
 
@@ -70,7 +90,6 @@ class BackgroundTaskQueue:
             return entry["status"] if entry else None
 
     def get_full_status(self, job_id: uuid.UUID) -> dict | None:
-        """Повертає повний стан: status + error."""
         with self._lock:
             entry = self._statuses.get(job_id)
             if entry is None:

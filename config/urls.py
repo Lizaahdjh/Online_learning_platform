@@ -7,12 +7,13 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from config.views import health_check, job_status
 from courses.views import CourseCoverViewSet, CourseViewSet
 from enrollments.views import EnrollmentViewSet
 from lessons.views import LessonMaterialViewSet, LessonViewSet
-from users.views import login, register
+from users.views import LoginView, logout, me, register
 
 router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
@@ -33,7 +34,10 @@ urlpatterns = [
     path("jobs/<str:job_id>/", job_status, name="job-status"),
     path("api/", include(router.urls)),
     path("auth/register/", register, name="auth-register"),
-    path("auth/login/", login, name="auth-login"),
+    path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
+    path("auth/logout/", logout, name="auth-logout"),
+    path("auth/me/", me, name="auth-me"),
     path(
         "api/courses/<int:course_pk>/cover/",
         course_cover,

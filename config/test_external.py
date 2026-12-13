@@ -39,5 +39,5 @@ class TestNominatim:
 
         geocode_address("Київ")
         assert mock_get.call_count == 1
-        geocode_address("київ")  # інший регістр → з кешу
+        geocode_address("київ")
         assert mock_get.call_count == 1

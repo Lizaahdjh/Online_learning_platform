@@ -1,13 +1,37 @@
 ﻿from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from users.serializers import (
-    LoginRequestSerializer,
+    CustomTokenObtainPairSerializer,
     RegisterRequestSerializer,
     UserSerializer,
 )
-from users.services import AuthService, InvalidCredentialsError
+from users.services import AuthService
+
+
+class LoginView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+
+        try:
+            serializer.is_valid(raise_exception=True)
+        except ValidationError:
+            return Response(
+                {"detail": "Invalid email or password."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        return Response(
+            serializer.validated_data,
+            status=status.HTTP_200_OK,
+        )
 
 
 @api_view(["POST"])
@@ -34,23 +58,23 @@ def register(request):
 
 
 @api_view(["POST"])
-def login(request):
-    """POST /auth/login — перевірка email+password."""
-    serializer = LoginRequestSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
+@permission_classes([IsAuthenticated])
+def logout(request):
+    """POST /auth/logout — відкликає refresh token (blacklist)."""
     try:
-        user = AuthService.login(
-            serializer.validated_data["email"],
-            serializer.validated_data["password"],
-        )
-    except InvalidCredentialsError:
+        refresh_token = request.data["refresh"]
+        token = RefreshToken(refresh_token)
+        token.blacklist()
+    except Exception:
         return Response(
-            {
-                "type": "about:blank",
-                "title": "Invalid credentials",
-                "status": 401,
-                "detail": "Invalid email or password.",
-            },
-            status=status.HTTP_401_UNAUTHORIZED,
+            {"detail": "Invalid refresh token."},
+            status=status.HTTP_400_BAD_REQUEST,
         )
-    return Response(UserSerializer(user).data)
+    return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def me(request):
+    """GET /auth/me — поточний користувач (з JWT claims)."""
+    return Response(UserSerializer(request.user).data)

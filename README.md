@@ -589,11 +589,36 @@ online_learning_django/
 - [x] Повернення URL файлів у відповідях API.
 - [x] Збереження завантажених файлів у каталозі `media/`.
 
+## Етап 4: Фонові задачі, зовнішні API та оптимізація
+
+### Фонові задачі
+
+- **Черга:** `config/background_jobs.py` — `BackgroundTaskQueue` (100 задач, `put_nowait` для неблокування).
+- **Worker:** `config/background_worker.py` — запускається лише при `RUN_MAIN=="true"`.
+- **Endpoint:** `POST /api/lessons/{id}/generate-description/` → `202 Accepted` з `job_id`.
+- **Статус:** `GET /jobs/{job_id}/` → `{"status": "pending"|"processing"|"done"|"failed"}`.
+
+### Зовнішні API
+
+- **Nominatim:** `config/geocoding.py` — кеш 60/10 хв, тайм-аут 5 с.
+- **LLM (Gemini):** `config/llm_service.py` — OpenAI-сумісний, кеш 1 год, тайм-аут 15 с, `mock` і `openai_compat`.
+
+### Оптимізація БД
+
+**До індексу:**
+```sql
+EXPLAIN ANALYZE
+SELECT id FROM courses_course
+WHERE status = 'published' AND price >= 5000
+ORDER BY created_at DESC, id DESC
+LIMIT 20;
+```
+---
+
 ## Наступні етапи розробки
 
 | Етап | Заплановані роботи | Статус |
 |---|---|---|
-| Етап 4 | JWT-автентифікація та повноцінний RBAC | ⏳ Заплановано |
 | Етап 5 | JWT із парою токенів Access + Refresh | ⏳ Заплановано |
 | Етап 6+ | WebSocket, Django Channels, відеохостинг, AI-перевірка відповідей, мікросервіс прогресу | ⏳ Заплановано |
 

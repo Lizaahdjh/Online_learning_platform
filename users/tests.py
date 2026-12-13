@@ -48,7 +48,6 @@ class TestAuth:
         assert response.status_code == 400
 
     def test_login_success(self, client):
-        # Створюємо користувача через AuthService (bcrypt), а не create_user (PBKDF2)
         AuthService.register(
             {
                 "email": "login@example.com",
@@ -57,13 +56,19 @@ class TestAuth:
                 "last_name": "Test",
             }
         )
+
         response = client.post(
             reverse("auth-login"),
             {"email": "login@example.com", "password": "DemoPassword14"},
             format="json",
         )
+
         assert response.status_code == 200
-        assert response.data["email"] == "login@example.com"
+        assert response.data["user"]["email"] == "login@example.com"
+        assert response.data["user"]["first_name"] == "Login"
+        assert response.data["user"]["last_name"] == "Test"
+        assert "access" in response.data
+        assert "refresh" in response.data
 
     def test_login_wrong_password_returns_401(self, client):
         AuthService.register(

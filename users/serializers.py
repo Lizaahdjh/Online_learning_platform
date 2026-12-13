@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from rest_framework_simplejwt.tokens import RefreshToken
 
+from users.services import AuthService, InvalidCredentialsError
 from users.validators import validate_password_strength
 
 User = get_user_model()
@@ -61,3 +63,30 @@ class LoginRequestSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         return value.strip().lower()
+
+
+class CustomTokenObtainPairSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        try:
+            user = AuthService.login(
+                attrs["email"],
+                attrs["password"],
+            )
+        except InvalidCredentialsError:
+            raise serializers.ValidationError("Invalid email or password.") from None
+
+        refresh = RefreshToken.for_user(user)
+
+        refresh["email"] = user.email
+        refresh["role"] = user.role
+        refresh["first_name"] = user.first_name
+        refresh["last_name"] = user.last_name
+
+        return {
+            "refresh": str(refresh),
+            "access": str(refresh.access_token),
+            "user": UserSerializer(user).data,
+        }
