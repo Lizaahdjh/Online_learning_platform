@@ -49,3 +49,63 @@ class IsStudent(permissions.BasePermission):
 
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.role == "student"
+
+
+class CoursePermission(permissions.BasePermission):
+    """Контролює права доступу до курсів."""
+
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+
+        return request.user.is_authenticated and request.user.role in [
+            "teacher",
+            "admin",
+        ]
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+
+        if not request.user.is_authenticated:
+            return False
+
+        if request.user.role == "admin":
+            return True
+
+        if request.user.role == "teacher":
+            return obj.teacher_id == request.user.id
+
+        return False
+
+
+class IsLessonOwnerTeacherOrAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+
+        return request.user.is_authenticated and request.user.role in [
+            "teacher",
+            "admin",
+        ]
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+
+        if not request.user.is_authenticated:
+            return False
+
+        if request.user.role == "admin":
+            return True
+
+        if request.user.role != "teacher":
+            return False
+
+        if hasattr(obj, "course"):
+            return obj.course.teacher_id == request.user.id
+
+        if hasattr(obj, "lesson"):
+            return obj.lesson.course.teacher_id == request.user.id
+
+        return False

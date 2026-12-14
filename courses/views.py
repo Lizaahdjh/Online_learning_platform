@@ -7,10 +7,10 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
 from config.mixins import ReadAfterWriteMixin
+from users.permissions import CoursePermission
 
 from .filters import CourseFilter
 from .models import Course
@@ -71,7 +71,7 @@ class CourseViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     запити до БД — у CourseRepository, бізнес-правила — у CourseService.
     """
 
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [CoursePermission]
     lookup_value_regex = "[0-9]+"
     filterset_class = CourseFilter
     search_fields = ["title", "description"]
@@ -93,12 +93,20 @@ class CourseViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
         return CourseWriteSerializer
 
     def perform_create(self, serializer):
-        serializer.instance = CourseService.create_course(serializer.validated_data)
+        data = serializer.validated_data.copy()
+
+        if self.request.user.role == "teacher":
+            data["teacher"] = self.request.user
+
+        serializer.instance = CourseService.create_course(data)
 
     def perform_update(self, serializer):
-        serializer.instance = CourseService.update_course(
-            serializer.instance, serializer.validated_data
-        )
+        data = serializer.validated_data.copy()
+
+        if self.request.user.role == "teacher":
+            data.pop("teacher", None)
+
+        serializer.instance = CourseService.update_course(serializer.instance, data)
 
     def perform_destroy(self, instance):
         CourseService.delete_course(instance)
@@ -177,6 +185,13 @@ class CourseCoverViewSet(viewsets.ViewSet):
                 {"detail": "Доступ заборонено."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+
+        if request.user.role == "teacher" and course.teacher_id != request.user.id:
+            return Response(
+                {"detail": "Ви можете змінювати обкладинку лише власного курсу."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         file = request.FILES.get("image")
         if not file:
             return Response(

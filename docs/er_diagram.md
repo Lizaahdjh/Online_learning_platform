@@ -63,6 +63,9 @@ erDiagram
         varchar_20 status "draft | published | archived"
         datetime created_at
         datetime updated_at
+        varchar_500 location
+        float latitude "nullable"
+        float longitude "nullable"
     }
 
     LESSON {

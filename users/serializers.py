@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -26,7 +27,8 @@ class UserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "role", "roles"]
 
-    def get_roles(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_roles(self, obj) -> list[str]:
         return [obj.role]
 
 

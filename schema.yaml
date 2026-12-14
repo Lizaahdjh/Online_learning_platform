@@ -90,8 +90,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
-      - {}
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -120,7 +121,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -149,7 +152,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -183,7 +188,9 @@ paths:
               - image
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '201':
@@ -211,8 +218,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
-      - {}
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -250,7 +258,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -293,7 +303,9 @@ paths:
               $ref: '#/components/schemas/PatchedCourseWrite'
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -325,7 +337,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -363,7 +377,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -427,7 +443,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -458,7 +476,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -493,7 +513,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -532,7 +554,9 @@ paths:
               $ref: '#/components/schemas/EnrollmentUpdate'
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -573,7 +597,9 @@ paths:
               $ref: '#/components/schemas/PatchedEnrollmentUpdate'
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -603,7 +629,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -629,7 +657,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -683,7 +713,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -721,7 +753,9 @@ paths:
               - file
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -751,7 +785,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -784,7 +820,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -815,7 +853,9 @@ paths:
               $ref: '#/components/schemas/PatchedLessonMaterial'
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -838,7 +878,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -896,7 +938,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -925,7 +969,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '201':
           content:
@@ -955,7 +1001,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -993,7 +1041,9 @@ paths:
         required: true
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1035,7 +1085,9 @@ paths:
               $ref: '#/components/schemas/PatchedLessonWrite'
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '200':
           content:
@@ -1066,7 +1118,9 @@ paths:
       - api
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       responses:
         '204':
           description: No response body
@@ -1076,6 +1130,192 @@ paths:
           description: Недостатньо прав.
         '404':
           description: Урок не знайдено.
+  /api/lessons/{id}/generate-description/:
+    post:
+      operationId: api_lessons_generate_description_create
+      description: |-
+        POST /api/lessons/{id}/generate-description/
+        Запускає фонову генерацію опису уроку через LLM (Gemini).
+        Повертає job_id та статус pending.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonWrite'
+        required: true
+      security:
+      - basicAuth: []
+      - jwtAuth: []
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonWrite'
+          description: ''
+  /auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomTokenObtainPair'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomTokenObtainPair'
+          description: ''
+  /auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: Відкликає refresh token через blacklist.
+      summary: Вихід із системи
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - basicAuth: []
+      - jwtAuth: []
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '205':
+          description: Токен успішно відкликано
+        '400':
+          description: Недійсний refresh token
+        '401':
+          description: Необхідна автентифікація
+  /auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      description: Повертає інформацію про автентифікованого користувача.
+      summary: Поточний користувач
+      tags:
+      - Authentication
+      security:
+      - basicAuth: []
+      - jwtAuth: []
+      - cookieAuth: []
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '401':
+          description: Необхідна автентифікація
+  /auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /auth/register/:
+    post:
+      operationId: auth_register_create
+      description: Створює нового користувача з роллю student.
+      summary: Реєстрація користувача
+      tags:
+      - Authentication
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - basicAuth: []
+      - jwtAuth: []
+      - cookieAuth: []
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+        '400':
+          description: Помилка валідації
+        '409':
+          description: Користувач уже існує
   /jobs/{job_id}/:
     get:
       operationId: jobs_retrieve
@@ -1091,7 +1331,9 @@ paths:
       - jobs
       security:
       - basicAuth: []
+      - jwtAuth: []
       - cookieAuth: []
+      - jwtAuth: []
       - {}
       responses:
         '200':
@@ -1198,6 +1440,22 @@ components:
         lessons_count:
           type: integer
           readOnly: true
+        location:
+          type: string
+          title: Місце проведення
+          maxLength: 500
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Широта
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Довгота
         created_at:
           type: string
           format: date-time
@@ -1213,8 +1471,10 @@ components:
       - created_at
       - description
       - id
+      - latitude
       - lessons
       - lessons_count
+      - longitude
       - slug
       - teacher
       - teacher_name
@@ -1270,6 +1530,22 @@ components:
         lessons_count:
           type: integer
           readOnly: true
+        location:
+          type: string
+          title: Місце проведення
+          maxLength: 500
+        latitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Широта
+        longitude:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+          title: Довгота
         created_at:
           type: string
           format: date-time
@@ -1280,7 +1556,9 @@ components:
       - created_at
       - description
       - id
+      - latitude
       - lessons_count
+      - longitude
       - slug
       - teacher
       - teacher_name
@@ -1329,16 +1607,34 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/CourseStatusEnum'
+          readOnly: true
           title: Статус
         image:
           type: string
           format: uri
           nullable: true
+        location:
+          type: string
+          title: Місце проведення
+          maxLength: 500
       required:
       - category
       - description
+      - status
       - teacher
       - title
+    CustomTokenObtainPair:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - email
+      - password
     EnrollInCourseResponse:
       type: object
       properties:
@@ -1628,6 +1924,13 @@ components:
         * `beginner` - Початковий
         * `intermediate` - Середній
         * `advanced` - Просунутий
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+      required:
+      - refresh
     PaginatedCourseListList:
       type: object
       required:
@@ -1754,11 +2057,16 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/CourseStatusEnum'
+          readOnly: true
           title: Статус
         image:
           type: string
           format: uri
           nullable: true
+        location:
+          type: string
+          title: Місце проведення
+          maxLength: 500
     PatchedEnrollmentUpdate:
       type: object
       description: 'Оновлення: змінюватися може лише статус (студента й курс змінювати
@@ -1831,6 +2139,91 @@ components:
         is_published:
           type: boolean
           title: Опублікований
+    RegisterRequest:
+      type: object
+      description: 'Реєстрація: email, password, firstName, lastName.'
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          writeOnly: true
+        firstName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+      required:
+      - email
+      - firstName
+      - lastName
+      - password
+    RoleEnum:
+      enum:
+      - admin
+      - teacher
+      - student
+      type: string
+      description: |-
+        * `admin` - Адміністратор
+        * `teacher` - Викладач
+        * `student` - Студент
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    User:
+      type: object
+      description: 'Безпечний профіль: без password/hash.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          title: Email address
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+          title: Роль користувача
+        roles:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - id
+      - role
+      - roles
+      - username
   securitySchemes:
     basicAuth:
       type: http
@@ -1839,3 +2232,7 @@ components:
       type: apiKey
       in: cookie
       name: sessionid
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

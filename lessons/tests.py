@@ -1,9 +1,14 @@
 ﻿import os
+from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework.test import APIClient
+
+from config.background_jobs import QueueFullError
+from config.llm_service import LLMResult
 
 from .models import Lesson, LessonMaterial
 
@@ -122,6 +127,72 @@ class TestLessons:
             response = api.get(reverse("lesson-detail", args=[lesson.id]))
 
         assert len(response.data["materials"]) == 4
+
+
+class TestLessonOwnership:
+    def test_teacher_can_view_foreign_lesson(self, teacher, make_course):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+        lesson = Lesson.objects.create(course=course, title="Foreign")
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        response = client.get(reverse("lesson-detail", args=[lesson.id]))
+
+        assert response.status_code == 200
+
+    def test_teacher_cannot_update_foreign_lesson(self, teacher, make_course):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+        lesson = Lesson.objects.create(course=course, title="Foreign")
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        response = client.patch(
+            reverse("lesson-detail", args=[lesson.id]),
+            {"title": "Changed"},
+            format="json",
+        )
+
+        assert response.status_code == 403
+        lesson.refresh_from_db()
+        assert lesson.title == "Foreign"
+
+    def test_teacher_cannot_create_lesson_in_foreign_course(self, teacher, make_course):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        response = client.post(
+            reverse("lesson-list"),
+            lesson_payload(course),
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert Lesson.objects.filter(course=course).count() == 0
 
 
 class TestLessonMaterialUpload:
@@ -401,3 +472,229 @@ class TestLessonMaterialUpload:
         assert response.status_code == 204
         assert not LessonMaterial.objects.filter(id=material.id).exists()
         assert not os.path.exists(file_path)
+
+    def test_teacher_can_view_foreign_material(self, teacher, make_course, media_root):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+
+        uploaded_file = SimpleUploadedFile(
+            "foreign.pdf",
+            b"%PDF-1.4\nForeign material",
+            content_type="application/pdf",
+        )
+        material = LessonMaterial.objects.create(
+            lesson=lesson,
+            title="Foreign Material",
+            file=uploaded_file,
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        response = client.get(reverse("lesson-material-detail", args=[material.id]))
+
+        assert response.status_code == 200
+
+    def test_teacher_cannot_upload_material_to_foreign_lesson(
+        self, teacher, make_course, media_root
+    ):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        uploaded_file = SimpleUploadedFile(
+            "foreign.pdf",
+            b"%PDF-1.4\nForeign material",
+            content_type="application/pdf",
+        )
+
+        response = client.post(
+            reverse("lesson-material-list"),
+            {
+                "lesson": lesson.id,
+                "title": "Forbidden Material",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        assert response.status_code == 400
+        assert LessonMaterial.objects.count() == 0
+
+    def test_student_cannot_delete_material(
+        self, student_api, teacher_api, lesson, media_root
+    ):
+        uploaded_file = SimpleUploadedFile(
+            "student-test.pdf",
+            b"%PDF-1.4\nTest",
+            content_type="application/pdf",
+        )
+
+        create_response = teacher_api.post(
+            reverse("lesson-material-list"),
+            {
+                "lesson": lesson.id,
+                "title": "Protected Material",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        assert create_response.status_code == 201
+
+        material_id = create_response.data["id"]
+
+        response = student_api.delete(
+            reverse("lesson-material-detail", args=[material_id])
+        )
+
+        assert response.status_code == 403
+        assert LessonMaterial.objects.filter(id=material_id).exists()
+
+    def test_admin_can_upload_material_to_foreign_lesson(
+        self, admin_api, make_course, media_root
+    ):
+        from users.models import User
+
+        other_teacher = User.objects.create_user(
+            username="other_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+        course = make_course(teacher=other_teacher)
+        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+
+        uploaded_file = SimpleUploadedFile(
+            "admin-test.pdf",
+            b"%PDF-1.4\nAdmin upload",
+            content_type="application/pdf",
+        )
+
+        response = admin_api.post(
+            reverse("lesson-material-list"),
+            {
+                "lesson": lesson.id,
+                "title": "Admin Material",
+                "file": uploaded_file,
+            },
+            format="multipart",
+        )
+
+        assert response.status_code == 201
+        assert LessonMaterial.objects.filter(
+            lesson=lesson,
+            title="Admin Material",
+        ).exists()
+
+
+class TestLessonDescriptionGeneration:
+    def test_successful_generation(self, teacher, make_course):
+        lesson = Lesson.objects.create(
+            course=make_course(teacher=teacher),
+            title="Python",
+            content="Змінні та типи даних",
+            description="Старий опис",
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+        job_id = uuid4()
+        captured = {}
+
+        def capture_job(work):
+            captured["work"] = work
+            return job_id
+
+        with (
+            patch("lessons.views.task_queue.create_job", side_effect=capture_job),
+            patch(
+                "lessons.views.call_llm",
+                return_value=LLMResult(
+                    success=True,
+                    text="  Новий опис уроку.  ",
+                ),
+            ),
+        ):
+            response = client.post(
+                reverse("lesson-detail", args=[lesson.id]) + "generate-description/",
+            )
+
+            assert response.status_code == 202
+            assert response.data["job_id"] == str(job_id)
+            assert response.data["status"] == "pending"
+
+            captured["work"]()
+
+        lesson.refresh_from_db()
+        assert lesson.description == "Новий опис уроку."
+
+    def test_llm_failure_raises_error(self, teacher, make_course):
+        lesson = Lesson.objects.create(
+            course=make_course(teacher=teacher),
+            title="Python",
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+        captured = {}
+
+        def capture_job(work):
+            captured["work"] = work
+            return uuid4()
+
+        with (
+            patch("lessons.views.task_queue.create_job", side_effect=capture_job),
+            patch(
+                "lessons.views.call_llm",
+                return_value=LLMResult(
+                    success=False,
+                    error="LLM unavailable",
+                ),
+            ),
+        ):
+            response = client.post(
+                reverse("lesson-detail", args=[lesson.id]) + "generate-description/",
+            )
+
+            assert response.status_code == 202
+
+            with pytest.raises(RuntimeError, match="LLM unavailable"):
+                captured["work"]()
+
+        lesson.refresh_from_db()
+        assert lesson.description == ""
+
+    def test_full_queue_returns_503(self, teacher, make_course):
+        lesson = Lesson.objects.create(
+            course=make_course(teacher=teacher),
+            title="Python",
+        )
+
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+
+        with patch(
+            "lessons.views.task_queue.create_job",
+            side_effect=QueueFullError,
+        ):
+            response = client.post(
+                reverse("lesson-detail", args=[lesson.id]) + "generate-description/",
+            )
+
+        assert response.status_code == 503

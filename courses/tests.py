@@ -4,7 +4,9 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from courses.exceptions import InvalidTeacherError
 from courses.models import Category, Course
+from courses.services import CourseService
 from users.models import User
 
 
@@ -120,6 +122,93 @@ class TestCourseNPlusOne:
 
 
 @pytest.mark.django_db
+class TestCoursePermissions:
+    @pytest.fixture
+    def second_teacher(self):
+        return User.objects.create_user(
+            username="second_teacher",
+            password="pass",
+            role=User.Role.TEACHER,
+        )
+
+    @pytest.fixture
+    def own_course(self, make_course, teacher):
+        return make_course(teacher=teacher)
+
+    @pytest.fixture
+    def other_course(self, make_course, second_teacher):
+        return make_course(title="Other Course", teacher=second_teacher)
+
+    @pytest.fixture
+    def teacher_api(self, teacher):
+        client = APIClient()
+        client.force_authenticate(user=teacher)
+        return client
+
+    def test_teacher_cannot_update_other_course(self, teacher_api, other_course):
+        response = teacher_api.patch(
+            reverse("course-detail", args=[other_course.id]),
+            {"title": "Changed title"},
+            format="json",
+        )
+        assert response.status_code == 403
+        other_course.refresh_from_db()
+        assert other_course.title == "Other Course"
+
+    def test_teacher_cannot_delete_other_course(self, teacher_api, other_course):
+        response = teacher_api.delete(reverse("course-detail", args=[other_course.id]))
+        assert response.status_code == 403
+        assert Course.objects.filter(pk=other_course.pk).exists()
+
+    def test_teacher_cannot_reassign_own_course(
+        self, teacher_api, own_course, second_teacher
+    ):
+        response = teacher_api.patch(
+            reverse("course-detail", args=[own_course.id]),
+            {"teacher": second_teacher.id},
+            format="json",
+        )
+        assert response.status_code == 200
+        own_course.refresh_from_db()
+        assert own_course.teacher_id != second_teacher.id
+
+    def test_teacher_cannot_upload_cover_to_other_course(
+        self, teacher_api, other_course
+    ):
+        response = teacher_api.post(
+            reverse("course-cover", args=[other_course.id]),
+            {},
+            format="multipart",
+        )
+        assert response.status_code == 403
+
+    def test_admin_can_reassign_course(self, admin_api, other_course, teacher):
+        response = admin_api.patch(
+            reverse("course-detail", args=[other_course.id]),
+            {"teacher": teacher.id},
+            format="json",
+        )
+        assert response.status_code == 200
+        other_course.refresh_from_db()
+        assert other_course.teacher_id == teacher.id
+
+    def test_student_cannot_update_course(self, student, other_course):
+        client = APIClient()
+        client.force_authenticate(user=student)
+        response = client.patch(
+            reverse("course-detail", args=[other_course.id]),
+            {"title": "Changed title"},
+            format="json",
+        )
+        assert response.status_code == 403
+
+    def test_anonymous_can_view_courses(self, other_course):
+        client = APIClient()
+        response = client.get(reverse("course-list"))
+        assert response.status_code == 200
+
+
+@pytest.mark.django_db
 class TestValidation:
     @pytest.fixture
     def client(self):
@@ -128,7 +217,9 @@ class TestValidation:
     @pytest.fixture
     def data(self):
         teacher = User.objects.create_user(
-            username="teacher2", password="pass", role=User.Role.TEACHER
+            username="teacher2",
+            password="pass",
+            role=User.Role.TEACHER,
         )
         cat = Category.objects.create(name="Frontend")
         return {"teacher": teacher, "category": cat}
@@ -190,3 +281,10 @@ class TestValidation:
     def test_response_has_trace_id(self, client, data):
         response = client.get(reverse("course-detail", args=[99999]))
         assert "traceId" in response.data
+
+
+@pytest.mark.django_db
+class TestCourseService:
+    def test_admin_cannot_be_assigned_as_course_teacher(self, admin_user):
+        with pytest.raises(InvalidTeacherError):
+            CourseService._ensure_teacher(admin_user)

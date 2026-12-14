@@ -20,6 +20,21 @@ class LessonMaterialSerializer(serializers.ModelSerializer):
         fields = ["id", "lesson", "title", "file", "uploaded_at"]
         read_only_fields = ["id", "uploaded_at"]
 
+    def validate_lesson(self, value):
+        request = self.context.get("request")
+
+        if (
+            request
+            and request.user.is_authenticated
+            and request.user.role == "teacher"
+            and value.course.teacher_id != request.user.id
+        ):
+            raise serializers.ValidationError(
+                "Ви можете завантажувати матеріали лише до власних курсів."
+            )
+
+        return value
+
 
 class LessonListSerializer(serializers.ModelSerializer):
     lesson_type_display = serializers.CharField(
@@ -68,6 +83,21 @@ class LessonWriteSerializer(serializers.ModelSerializer):
             "duration_minutes",
             "is_published",
         ]
+
+    def validate_course(self, value):
+        request = self.context.get("request")
+
+        if (
+            request
+            and request.user.is_authenticated
+            and request.user.role == "teacher"
+            and value.teacher_id != request.user.id
+        ):
+            raise serializers.ValidationError(
+                "Ви можете створювати та редагувати уроки лише у власних курсах."
+            )
+
+        return value
 
     def validate_order(self, value):
         if value < 0:

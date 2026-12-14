@@ -17,7 +17,7 @@ from .repositories import CategoryRepository, CourseRepository
 
 logger = logging.getLogger(__name__)
 
-TEACHING_ROLES = (User.Role.TEACHER, User.Role.ADMIN)
+TEACHING_ROLES = (User.Role.TEACHER,)
 
 
 class CategoryService:
@@ -74,8 +74,7 @@ class CourseService:
     def _ensure_teacher(teacher):
         if teacher.role not in TEACHING_ROLES:
             raise InvalidTeacherError(
-                "Викладачем курсу може бути лише користувач з роллю "
-                "'teacher' або 'admin'."
+                "Викладачем курсу може бути лише користувач з роллю " "'teacher'."
             )
 
     @staticmethod

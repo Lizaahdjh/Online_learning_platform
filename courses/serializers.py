@@ -73,6 +73,7 @@ class CourseWriteSerializer(serializers.ModelSerializer):
             "image",
             "location",
         ]
+        read_only_fields = ["status"]
 
     def validate_title(self, value):
         if len(value.strip()) < 3:
