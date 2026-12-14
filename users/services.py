@@ -34,3 +34,19 @@ class AuthService:
             raise InvalidCredentialsError()
 
         return user
+
+
+class UserRoleService:
+    @staticmethod
+    def set_teacher(user_id: int, granted: bool) -> None:
+        from config.exceptions import NotFoundException
+        from users.models import User
+
+        user = User.objects.filter(pk=user_id).first()
+        if user is None:
+            raise NotFoundException("The user does not exist.")
+
+        new_role = User.Role.TEACHER if granted else User.Role.STUDENT
+        if user.role != new_role:
+            user.role = new_role
+            user.save(update_fields=["role"])

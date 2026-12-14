@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from users.authorities import authorities_for_user
 from users.services import AuthService, InvalidCredentialsError
 from users.validators import validate_password_strength
 
@@ -84,6 +85,7 @@ class CustomTokenObtainPairSerializer(serializers.Serializer):
 
         refresh["email"] = user.email
         refresh["role"] = user.role
+        refresh["authority"] = sorted(authorities_for_user(user))
         refresh["first_name"] = user.first_name
         refresh["last_name"] = user.last_name
 

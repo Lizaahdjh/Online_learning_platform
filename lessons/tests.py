@@ -617,14 +617,15 @@ class TestLessonDescriptionGeneration:
         job_id = uuid4()
         captured = {}
 
-        def capture_job(work):
-            captured["work"] = work
+        def capture_job(job_type, payload):
+            captured["job_type"] = job_type
+            captured["payload"] = payload
             return job_id
 
         with (
             patch("lessons.views.task_queue.create_job", side_effect=capture_job),
             patch(
-                "lessons.views.call_llm",
+                "config.background_worker.call_llm",
                 return_value=LLMResult(
                     success=True,
                     text="  Новий опис уроку.  ",
@@ -639,7 +640,15 @@ class TestLessonDescriptionGeneration:
             assert response.data["job_id"] == str(job_id)
             assert response.data["status"] == "pending"
 
-            captured["work"]()
+            from config.background_worker import execute_job
+            from config.models import BackgroundJob
+
+            execute_job(
+                BackgroundJob(
+                    job_type=captured["job_type"],
+                    payload=captured["payload"],
+                )
+            )
 
         lesson.refresh_from_db()
         assert lesson.description == "Новий опис уроку."
@@ -654,14 +663,15 @@ class TestLessonDescriptionGeneration:
         client.force_authenticate(user=teacher)
         captured = {}
 
-        def capture_job(work):
-            captured["work"] = work
+        def capture_job(job_type, payload):
+            captured["job_type"] = job_type
+            captured["payload"] = payload
             return uuid4()
 
         with (
             patch("lessons.views.task_queue.create_job", side_effect=capture_job),
             patch(
-                "lessons.views.call_llm",
+                "config.background_worker.call_llm",
                 return_value=LLMResult(
                     success=False,
                     error="LLM unavailable",
@@ -674,8 +684,16 @@ class TestLessonDescriptionGeneration:
 
             assert response.status_code == 202
 
+            from config.background_worker import execute_job
+            from config.models import BackgroundJob
+
             with pytest.raises(RuntimeError, match="LLM unavailable"):
-                captured["work"]()
+                execute_job(
+                    BackgroundJob(
+                        job_type=captured["job_type"],
+                        payload=captured["payload"],
+                    )
+                )
 
         lesson.refresh_from_db()
         assert lesson.description == ""

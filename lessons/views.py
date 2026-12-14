@@ -11,8 +11,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 
-from config.background_jobs import QueueFullError, task_queue
-from config.llm_service import call_llm
+from config.background_jobs import BackgroundJobType, QueueFullError, task_queue
 from config.mixins import ReadAfterWriteMixin
 from users.permissions import IsLessonOwnerTeacherOrAdmin
 
@@ -137,34 +136,17 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     )
     def generate_description(self, request, pk=None):
         lesson = self.get_object()
-        title = lesson.title
         topic = lesson.content[:200] if lesson.content else "загальна тема"
-        lesson_id = lesson.id
-
-        def work():
-            prompt = (
-                f"Напиши короткий опис (2-3 речення) для уроку '{title}' "
-                f"на тему '{topic}'. Мова: українська."
-            )
-            result = call_llm(prompt, max_tokens=300)
-
-            if not result.success or not result.text or not result.text.strip():
-                error = result.error or "LLM returned an empty description."
-                logger.error("LLM failed for lesson %s: %s", lesson_id, error)
-                raise RuntimeError(error)
-
-            from .models import Lesson as LessonModel
-
-            try:
-                obj = LessonModel.objects.get(pk=lesson_id)
-                obj.description = result.text.strip()
-                obj.save(update_fields=["description"])
-                logger.info("Lesson %s description updated via LLM.", lesson_id)
-            except LessonModel.DoesNotExist:
-                logger.warning("Lesson %s no longer exists.", lesson_id)
 
         try:
-            job_id = task_queue.create_job(work=work)
+            job_id = task_queue.create_job(
+                job_type=BackgroundJobType.GENERATE_LESSON_DESCRIPTION,
+                payload={
+                    "lesson_id": lesson.id,
+                    "title": lesson.title,
+                    "topic": topic,
+                },
+            )
         except QueueFullError:
             return Response(
                 {"detail": "Черга фонових завдань переповнена. Спробуйте пізніше."},

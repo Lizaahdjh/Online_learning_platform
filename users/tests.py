@@ -163,3 +163,72 @@ class TestAuth:
             format="json",
         )
         assert refresh_response.status_code == 401
+
+
+@pytest.mark.django_db
+class TestUserRoleManagement:
+    def test_admin_can_grant_and_revoke_teacher_role(self):
+        admin = User.objects.create_user(
+            username="admin_role",
+            email="admin_role@example.com",
+            password="pass",
+            role=User.Role.ADMIN,
+        )
+        student = User.objects.create_user(
+            username="student_role",
+            email="student_role@example.com",
+            password="pass",
+            role=User.Role.STUDENT,
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        url = reverse("user-role-manage", args=[student.id, "teacher"])
+        resp_put = client.put(url)
+        assert resp_put.status_code == 204
+        student.refresh_from_db()
+        assert student.role == User.Role.TEACHER
+
+        resp_del = client.delete(url)
+        assert resp_del.status_code == 204
+        student.refresh_from_db()
+        assert student.role == User.Role.STUDENT
+
+    def test_non_admin_gets_403(self):
+        student = User.objects.create_user(
+            username="student_only",
+            email="student_only@example.com",
+            password="pass",
+            role=User.Role.STUDENT,
+        )
+        client = APIClient()
+        client.force_authenticate(user=student)
+
+        url = reverse("user-role-manage", args=[student.id, "teacher"])
+        assert client.put(url).status_code == 403
+
+    def test_invalid_role_name_returns_400(self):
+        admin = User.objects.create_user(
+            username="admin_role2",
+            email="admin_role2@example.com",
+            password="pass",
+            role=User.Role.ADMIN,
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        url = reverse("user-role-manage", args=[admin.id, "admin"])
+        assert client.put(url).status_code == 400
+
+    def test_unknown_user_returns_404(self):
+        admin = User.objects.create_user(
+            username="admin_role3",
+            email="admin_role3@example.com",
+            password="pass",
+            role=User.Role.ADMIN,
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        url = reverse("user-role-manage", args=[99999, "teacher"])
+        assert client.put(url).status_code == 404

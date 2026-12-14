@@ -1,67 +1,64 @@
-import time
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 
-from config.background_jobs import BackgroundJobStatus, task_queue
-from config.background_worker import BackgroundTaskWorker
-
-
-@pytest.fixture(scope="module", autouse=True)
-def start_background_worker():
-    worker = BackgroundTaskWorker()
-    worker.start()
-
-    yield
-
-    worker.stop()
-    worker.join(timeout=3)
-
-
-def wait_for_status(job_id, expected_status, timeout=5):
-    deadline = time.monotonic() + timeout
-
-    while time.monotonic() < deadline:
-        current_status = task_queue.get_status(job_id)
-
-        if current_status == expected_status:
-            return current_status
-
-        time.sleep(0.05)
-
-    return task_queue.get_status(job_id)
+from config.background_jobs import (
+    BackgroundJobStatus,
+    BackgroundJobType,
+    task_queue,
+)
+from config.background_worker import execute_job
+from config.models import BackgroundJob
 
 
 @pytest.mark.django_db
 class TestBackgroundJobs:
-
     def test_create_and_get_job_status(self):
-        """Перевірка переходу задачі зі стану виконання в DONE."""
-        job_id = task_queue.create_job(work=lambda: None)
-
-        assert (
-            wait_for_status(
-                job_id,
-                BackgroundJobStatus.DONE,
-            )
-            == BackgroundJobStatus.DONE
+        """Перевірка створення задачі в БД, захоплення worker-ом та переходу в DONE."""
+        job_id = task_queue.create_job(
+            job_type=BackgroundJobType.SEND_ENROLLMENT_CONFIRMATION,
+            payload={"email": "student@example.com"},
         )
+        assert task_queue.get_status(job_id) == BackgroundJobStatus.PENDING
 
-    def test_failed_job(self):
-        """Перевірка переходу задачі в FAILED після помилки."""
+        claimed = task_queue.claim_next_job()
+        assert claimed is not None
+        assert claimed.id == job_id
+        assert task_queue.get_status(job_id) == BackgroundJobStatus.PROCESSING
 
-        def failing_work():
-            raise ValueError("Test error")
+        with patch("config.background_worker.send_confirmation") as mock_send:
+            execute_job(claimed)
+            mock_send.assert_called_once_with("student@example.com")
 
-        job_id = task_queue.create_job(work=failing_work)
+        task_queue.set_status(job_id, BackgroundJobStatus.DONE)
+        assert task_queue.get_status(job_id) == BackgroundJobStatus.DONE
 
-        assert (
-            wait_for_status(
-                job_id,
-                BackgroundJobStatus.FAILED,
-            )
-            == BackgroundJobStatus.FAILED
+    def test_claim_next_job_does_not_return_already_claimed(self):
+        """Захист від повторного захоплення задачі."""
+        job_id = task_queue.create_job(
+            job_type=BackgroundJobType.SEND_ENROLLMENT_CONFIRMATION,
+            payload={"email": "student@example.com"},
         )
+        first = task_queue.claim_next_job()
+        second = task_queue.claim_next_job()
+
+        assert first is not None and first.id == job_id
+        assert second is None
+
+    def test_failed_job_sets_error(self):
+        """Перевірка переходу задачі в FAILED зі збереженням тексту помилки."""
+        job_id = task_queue.create_job(
+            job_type="unknown_type",
+            payload={},
+        )
+        claimed = BackgroundJob.objects.get(pk=job_id)
+        with pytest.raises(ValueError, match="Невідомий тип завдання"):
+            execute_job(claimed)
+
+        task_queue.set_status(job_id, BackgroundJobStatus.FAILED, error="Boom")
+        full = task_queue.get_full_status(job_id)
+        assert full == {"status": BackgroundJobStatus.FAILED, "error": "Boom"}
 
     def test_unknown_job_returns_none(self):
         """Перевірка відсутності задачі з невідомим UUID."""

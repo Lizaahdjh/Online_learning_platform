@@ -1,74 +1,69 @@
 import logging
-import queue
-import threading
 import uuid
-from dataclasses import dataclass
-from enum import Enum
-from typing import Callable
+
+from django.db import transaction
+
+from config.models import BackgroundJob, BackgroundJobStatus, BackgroundJobType
 
 logger = logging.getLogger(__name__)
-
-
-class BackgroundJobStatus(str, Enum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    DONE = "done"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
 
 
 class QueueFullError(Exception):
     """Черга переповнена."""
 
 
-@dataclass
-class Job:
-    job_id: uuid.UUID
-    work: Callable[[], None]
-    status: BackgroundJobStatus = BackgroundJobStatus.PENDING
-    error: str | None = None
-
-
 class BackgroundTaskQueue:
-    """Черга фонових задач (аналог Channel<T> у C#)."""
+    """Черга фонових задач у БД (спільна для API та окремих worker-процесів)."""
 
     def __init__(self, capacity: int = 100):
-        self._queue: queue.Queue = queue.Queue(maxsize=capacity)
-        self._statuses: dict[uuid.UUID, dict] = {}
-        self._lock = threading.Lock()
+        self.capacity = capacity
 
-    def create_job(self, work: Callable[[], None]) -> uuid.UUID:
-        """Створює задачу, кладе в чергу неблокуюче і повертає job_id."""
-        job_id = uuid.uuid4()
-        job = Job(job_id=job_id, work=work)
+    def create_job(
+        self,
+        job_type: str | BackgroundJobType,
+        payload: dict | None = None,
+    ) -> uuid.UUID:
+        """Створює задачу в БД і повертає job_id."""
+        active_count = BackgroundJob.objects.filter(
+            status__in=[
+                BackgroundJobStatus.PENDING.value,
+                BackgroundJobStatus.PROCESSING.value,
+            ]
+        ).count()
 
-        with self._lock:
-            self._statuses[job_id] = {
-                "status": BackgroundJobStatus.PENDING,
-                "error": None,
-            }
-
-        try:
-            self._queue.put_nowait(job)
-        except queue.Full as exc:
-            with self._lock:
-                self._statuses.pop(job_id, None)
-
-            logger.warning("Background queue is full. Job %s rejected.", job_id)
+        if active_count >= self.capacity:
+            logger.warning(
+                "Background queue is full (%s/%s).", active_count, self.capacity
+            )
             raise QueueFullError(
                 "Черга фонових задач переповнена. Спробуйте пізніше."
-            ) from exc
+            )
 
-        return job_id
+        job = BackgroundJob.objects.create(
+            job_type=str(job_type),
+            payload=payload or {},
+            status=BackgroundJobStatus.PENDING.value,
+        )
+        return job.id
 
-    def dequeue(self, timeout: float = 1.0) -> Job | None:
-        """Бере задачу з черги. Повертає None для сигналу зупинки."""
-        item = self._queue.get(timeout=timeout)
+    def claim_next_job(self) -> BackgroundJob | None:
+        """
+        Атомарно захоплює наступну задачу зі статусом PENDING
+        з використанням SELECT ... FOR UPDATE SKIP LOCKED.
+        """
+        with transaction.atomic():
+            job = (
+                BackgroundJob.objects.select_for_update(skip_locked=True)
+                .filter(status=BackgroundJobStatus.PENDING.value)
+                .order_by("created_at")
+                .first()
+            )
+            if job is None:
+                return None
 
-        if item is None:
-            return None
-
-        return item
+            job.status = BackgroundJobStatus.PROCESSING.value
+            job.save(update_fields=["status", "updated_at"])
+            return job
 
     def set_status(
         self,
@@ -76,28 +71,33 @@ class BackgroundTaskQueue:
         status: BackgroundJobStatus,
         error: str | None = None,
     ):
-        with self._lock:
-            if job_id not in self._statuses:
-                self._statuses[job_id] = {"status": status, "error": None}
-            else:
-                self._statuses[job_id]["status"] = status
-            if error is not None:
-                self._statuses[job_id]["error"] = error
+        fields: dict = {"status": str(status)}
+        if error is not None:
+            fields["error"] = error
+        BackgroundJob.objects.filter(pk=job_id).update(**fields)
 
     def get_status(self, job_id: uuid.UUID) -> BackgroundJobStatus | None:
-        with self._lock:
-            entry = self._statuses.get(job_id)
-            return entry["status"] if entry else None
+        status_val = (
+            BackgroundJob.objects.filter(pk=job_id)
+            .values_list("status", flat=True)
+            .first()
+        )
+        if status_val is None:
+            return None
+        return BackgroundJobStatus(status_val)
 
     def get_full_status(self, job_id: uuid.UUID) -> dict | None:
-        with self._lock:
-            entry = self._statuses.get(job_id)
-            if entry is None:
-                return None
-            return {
-                "status": entry["status"],
-                "error": entry["error"],
-            }
+        entry = (
+            BackgroundJob.objects.filter(pk=job_id)
+            .values("status", "error")
+            .first()
+        )
+        if entry is None:
+            return None
+        return {
+            "status": BackgroundJobStatus(entry["status"]),
+            "error": entry["error"] or None,
+        }
 
 
 # Singleton

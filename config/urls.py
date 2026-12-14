@@ -13,7 +13,7 @@ from config.views import health_check, job_status
 from courses.views import CourseCoverViewSet, CourseViewSet
 from enrollments.views import EnrollmentViewSet
 from lessons.views import LessonMaterialViewSet, LessonViewSet
-from users.views import LoginView, logout, me, register
+from users.views import LoginView, logout, manage_teacher_role, me, register
 
 router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
@@ -38,6 +38,11 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", logout, name="auth-logout"),
     path("auth/me/", me, name="auth-me"),
+    path(
+        "users/<int:user_id>/roles/<str:role>/",
+        manage_teacher_role,
+        name="user-role-manage",
+    ),
     path(
         "api/courses/<int:course_pk>/cover/",
         course_cover,

@@ -1,13 +1,12 @@
 from django.utils import timezone
 
-from config.background_jobs import task_queue
+from config.background_jobs import BackgroundJobType, task_queue
 from courses.exceptions import CourseNotFoundError
 from courses.models import Course
 from courses.repositories import CourseRepository
 from users.models import User
 from users.repositories import UserRepository
 
-from .confirmation import send_confirmation
 from .exceptions import (
     AlreadyEnrolledError,
     CourseNotPublishedError,
@@ -78,7 +77,10 @@ class EnrollmentService:
             )
 
         email = student.email or student.username
-        job_id = task_queue.create_job(work=lambda: send_confirmation(email))
+        job_id = task_queue.create_job(
+            job_type=BackgroundJobType.SEND_ENROLLMENT_CONFIRMATION,
+            payload={"email": email},
+        )
 
         return EnrollmentRepository.get_by_id(enrollment.id), job_id
 

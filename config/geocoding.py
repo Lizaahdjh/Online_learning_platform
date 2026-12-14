@@ -21,10 +21,8 @@ def _normalize_address(address: str) -> str:
 
 def _cache_key(address: str) -> str:
     normalized = _normalize_address(address)
-    safe = normalized.encode("ascii", "ignore").decode("ascii")
-    if not safe:
-        safe = hashlib.md5(normalized.encode("utf-8")).hexdigest()
-    return f"geocoding:{safe}"
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    return f"geocoding:{digest}"
 
 
 def geocode_address(address: str) -> Coordinates | None:

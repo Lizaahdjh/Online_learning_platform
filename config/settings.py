@@ -162,9 +162,12 @@ SIMPLE_JWT = {
     "UPDATE_LAST_LOGIN": True,
     "ALGORITHM": "HS256",
     "SIGNING_KEY": os.getenv("JWT_SECRET", SECRET_KEY),
+    "ISSUER": "online_learning",
+    "AUDIENCE": None,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    "JTI_CLAIM": "jti",
 }
 
 SPECTACULAR_SETTINGS = {

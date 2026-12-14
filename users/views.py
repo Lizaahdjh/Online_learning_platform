@@ -7,12 +7,13 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from users.permissions import IsAdmin
 from users.serializers import (
     CustomTokenObtainPairSerializer,
     RegisterRequestSerializer,
     UserSerializer,
 )
-from users.services import AuthService
+from users.services import AuthService, UserRoleService
 
 
 class LoginView(TokenObtainPairView):
@@ -94,6 +95,8 @@ def logout(request):
     try:
         refresh_token = request.data["refresh"]
         token = RefreshToken(refresh_token)
+        if str(token.get("user_id")) != str(request.user.id):
+            return Response(status=status.HTTP_205_RESET_CONTENT)
         token.blacklist()
     except Exception:
         return Response(
@@ -118,3 +121,37 @@ def logout(request):
 def me(request):
     """GET /auth/me — поточний користувач (з JWT claims)."""
     return Response(UserSerializer(request.user).data)
+
+
+@extend_schema(
+    tags=["Users"],
+    summary="Призначити або відкликати роль teacher",
+    description=(
+        "Дозволяє адміністратору призначити (PUT) або відкликати (DELETE) "
+        "роль `teacher` для користувача."
+    ),
+    responses={
+        204: None,
+        400: OpenApiResponse(description="Керувати можна лише роллю teacher"),
+        401: OpenApiResponse(description="Необхідна автентифікація"),
+        403: OpenApiResponse(description="Доступно лише адміністраторам"),
+        404: OpenApiResponse(description="Користувача не знайдено"),
+    },
+)
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAdmin])
+def manage_teacher_role(request, user_id: int, role: str):
+    """PUT/DELETE /users/{user_id}/roles/teacher/ — керування роллю teacher."""
+    if role != "teacher":
+        return Response(
+            {
+                "type": "about:blank",
+                "title": "Помилка валідації",
+                "status": 400,
+                "detail": "Only teacher role can be managed through this API.",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    UserRoleService.set_teacher(user_id, granted=(request.method == "PUT"))
+    return Response(status=status.HTTP_204_NO_CONTENT)

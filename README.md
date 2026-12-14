@@ -662,3 +662,27 @@ SVG-версія: у файлі [`docs/er-diagrama.svg`](docs/er-diagrama.svg).
 ## Ліцензія
 
 Навчальний проєкт (семестр 7).
+
+
+## Автентифікація та RBAC (JWT)
+
+- `POST /auth/register/` — реєстрація користувача з роллю `student` (хешування паролів через `bcrypt`).
+- `POST /auth/login/` — вхід, видача пари токенів `access` і `refresh`.
+- `POST /auth/refresh/` — оновлення пари токенів за `refresh`-токеном.
+- `POST /auth/logout/` — вихід із системи та відкликання `refresh`-токена (`token_blacklist`).
+- `GET /auth/me/` — інформація про поточного користувача.
+- `PUT/DELETE /users/<user_id>/roles/teacher/` — призначення/відкликання ролі `teacher` адміністратором.
+
+Для захищених запитів передавайте заголовок `Authorization: Bearer <access>`.
+
+## Відповідність
+
+| Вимога варіанта | Стан | Де реалізовано |
+|---|---|---|
+| User (admin/teacher/student) | ✅ | `users/models.py`, `users/permissions.py` |
+| Course, Lesson, Enrollment, Progress, Quiz | ✅ | `courses/`, `lessons/`, `enrollments/`, `learning_progress/`, `quizzes/` |
+| Відео/PDF у сховищі | ✅ (локальне `media/`) | `lessons/validators.py`, `LessonMaterialViewSet` |
+| Зовнішній відео-хостинг/конвертація | ⏳ Етап 6 | `config/video_service.py` (план) |
+| Real-time: online-статус, сповіщення | ⏳ Етап 6 | Django Channels (план) |
+| Мікросервіс прогресу/сертифікатів | ⏳ Етап 6 | окремий сервіс (план) |
+| ШІ: перевірка відкритих відповідей / підказки | ⚠️ Частково | `config/llm_service.py` (генерація опису); `grade_open_answer` — у планах |

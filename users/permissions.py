@@ -1,4 +1,7 @@
 from rest_framework import permissions
+from rest_framework.permissions import BasePermission
+
+from .authorities import Authority
 
 
 class IsAdmin(permissions.BasePermission):
@@ -109,3 +112,55 @@ class IsLessonOwnerTeacherOrAdmin(permissions.BasePermission):
             return obj.lesson.course.teacher_id == request.user.id
 
         return False
+
+
+
+
+
+class HasAuthority(BasePermission):
+    """Policy-перевірка: у JWT має бути хоча б один із `required` дозволів."""
+
+    required: tuple[str, ...] = ()
+    message = "Недостатньо прав для виконання дії."
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        claims = set((request.auth or {}).get("authority", []) or [])
+        return any(a in claims for a in self.required)
+
+
+class CanCreateCourse(HasAuthority):
+    required = (Authority.COURSES_CREATE,)
+
+
+class CanUpdateCourse(HasAuthority):
+    required = (Authority.COURSES_UPDATE_OWN, Authority.COURSES_UPDATE_ANY)
+
+
+class CanDeleteCourse(HasAuthority):
+    required = (Authority.COURSES_DELETE_OWN, Authority.COURSES_DELETE_ANY)
+
+
+class CanCreateLesson(HasAuthority):
+    required = (Authority.LESSONS_CREATE,)
+
+
+class CanUpdateLesson(HasAuthority):
+    required = (Authority.LESSONS_UPDATE_OWN, Authority.LESSONS_UPDATE_ANY)
+
+
+class CanDeleteLesson(HasAuthority):
+    required = (Authority.LESSONS_DELETE_OWN, Authority.LESSONS_DELETE_ANY)
+
+
+class CanCreateEnrollment(HasAuthority):
+    required = (Authority.ENROLLMENTS_CREATE_OWN,)
+
+
+class CanReadOwnEnrollments(HasAuthority):
+    required = (Authority.ENROLLMENTS_READ_OWN, Authority.ENROLLMENTS_READ_ANY)
+
+
+class CanManageTeacher(HasAuthority):
+    required = (Authority.USERS_MANAGE_TEACHER,)

@@ -1,9 +1,0 @@
-{
-    "email":  "hacker@example.com",
-    "roles":  [
-                  "admin"
-              ],
-    "password":  "DemoPassword14",
-    "firstName":  "Hacker",
-    "lastName":  "Test"
-}
