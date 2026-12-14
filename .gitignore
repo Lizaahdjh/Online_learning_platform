@@ -56,3 +56,15 @@ desktop.ini
 # Logs
 *.log
 logs/
+
+# Кеш та ручні тестові payload-файли
+cache/
+.cache/
+body.json
+lesson.json
+login.json
+login_wrong.json
+logout.json
+refresh.json
+register.json
+register_hacker.json
