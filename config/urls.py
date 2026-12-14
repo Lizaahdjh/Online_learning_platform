@@ -1,3 +1,5 @@
+import sys
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -9,6 +11,7 @@ from drf_spectacular.views import (
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from config import xss_demo
 from config.views import health_check, job_status
 from courses.views import CourseCoverViewSet, CourseViewSet
 from enrollments.views import EnrollmentViewSet
@@ -49,6 +52,13 @@ urlpatterns = [
         name="course-cover",
     ),
 ]
+
+
+if settings.DEBUG or "pytest" in sys.modules:
+    urlpatterns += [
+        path("xss-demo/unsafe/<int:course_id>/", xss_demo.unsafe_card),
+        path("xss-demo/safe/<int:course_id>/", xss_demo.safe_card),
+    ]
 
 
 if settings.DEBUG:
