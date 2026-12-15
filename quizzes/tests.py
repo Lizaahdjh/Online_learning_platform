@@ -1,8 +1,13 @@
 ﻿import pytest
 
+from enrollments.models import Enrollment
 from lessons.models import Lesson
 
-from .exceptions import AttemptsExhaustedError, QuizNotFoundError, QuizNotPublishedError
+from .exceptions import (
+    AttemptsExhaustedError,
+    QuizNotFoundError,
+    QuizNotPublishedError,
+)
 from .models import Question, Quiz
 from .services import QuizService
 
@@ -10,8 +15,10 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def quiz(make_course):
-    lesson = Lesson.objects.create(course=make_course(), title="L")
+def quiz(make_course, student):
+    course = make_course(status="published")
+    lesson = Lesson.objects.create(course=course, title="L")
+    Enrollment.objects.create(student=student, course=course, status="active")
     quiz = Quiz.objects.create(
         lesson=lesson, title="Q", passing_score=50, is_published=True
     )

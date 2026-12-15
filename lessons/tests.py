@@ -29,13 +29,14 @@ class TestLessons:
     def test_list_query_count_is_constant(
         self, api, make_course, django_assert_num_queries
     ):
-        course = make_course()
+        course = make_course(status="published")
 
         for i in range(3):
             Lesson.objects.create(
                 course=course,
                 title=f"L{i}",
                 order=i,
+                is_published=True,
             )
 
         with django_assert_num_queries(2):
@@ -46,17 +47,19 @@ class TestLessons:
                 course=course,
                 title=f"L{i}",
                 order=i,
+                is_published=True,
             )
 
         with django_assert_num_queries(2):
             assert api.get(reverse("lesson-list")).data["count"] == 30
 
     def test_list_is_ordered_and_filterable_by_course(self, api, make_course):
-        first, second = make_course(), make_course()
+        first = make_course(status="published")
+        second = make_course(status="published")
 
-        Lesson.objects.create(course=first, title="B", order=2)
-        Lesson.objects.create(course=first, title="A", order=1)
-        Lesson.objects.create(course=second, title="Other", order=1)
+        Lesson.objects.create(course=first, title="B", order=2, is_published=True)
+        Lesson.objects.create(course=first, title="A", order=1, is_published=True)
+        Lesson.objects.create(course=second, title="Other", order=1, is_published=True)
 
         response = api.get(
             reverse("lesson-list"),
@@ -64,11 +67,10 @@ class TestLessons:
         )
 
         assert [item["title"] for item in response.data["results"]] == ["A", "B"]
-
         assert response.data["results"][0]["course"] == first.id
 
     def test_create_returns_id_and_course(self, admin_api, make_course):
-        course = make_course()
+        course = make_course(status="published")
 
         response = admin_api.post(
             reverse("lesson-list"),
@@ -79,7 +81,6 @@ class TestLessons:
         assert response.status_code == 201
         assert response.data["id"]
         assert response.data["course"] == course.id
-
         assert Lesson.objects.filter(
             id=response.data["id"],
             course=course,
@@ -87,7 +88,7 @@ class TestLessons:
         ).exists()
 
     def test_create_requires_authentication(self, api, make_course):
-        course = make_course()
+        course = make_course(status="published")
 
         response = api.post(
             reverse("lesson-list"),
@@ -98,7 +99,7 @@ class TestLessons:
         assert response.status_code in (401, 403)
 
     def test_negative_order_returns_400(self, admin_api, make_course):
-        course = make_course()
+        course = make_course(status="published")
 
         response = admin_api.post(
             reverse("lesson-list"),
@@ -111,9 +112,11 @@ class TestLessons:
     def test_detail_prefetches_materials(
         self, api, make_course, django_assert_num_queries
     ):
+        course = make_course(status="published")
         lesson = Lesson.objects.create(
-            course=make_course(),
+            course=course,
             title="L",
+            is_published=True,
         )
 
         for i in range(4):
@@ -138,8 +141,10 @@ class TestLessonOwnership:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
-        lesson = Lesson.objects.create(course=course, title="Foreign")
+        course = make_course(teacher=other_teacher, status="published")
+        lesson = Lesson.objects.create(
+            course=course, title="Foreign", is_published=True
+        )
 
         client = APIClient()
         client.force_authenticate(user=teacher)
@@ -156,8 +161,10 @@ class TestLessonOwnership:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
-        lesson = Lesson.objects.create(course=course, title="Foreign")
+        course = make_course(teacher=other_teacher, status="published")
+        lesson = Lesson.objects.create(
+            course=course, title="Foreign", is_published=True
+        )
 
         client = APIClient()
         client.force_authenticate(user=teacher)
@@ -180,7 +187,7 @@ class TestLessonOwnership:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
+        course = make_course(teacher=other_teacher, status="published")
 
         client = APIClient()
         client.force_authenticate(user=teacher)
@@ -205,8 +212,9 @@ class TestLessonMaterialUpload:
     @pytest.fixture
     def lesson(self, make_course):
         return Lesson.objects.create(
-            course=make_course(),
+            course=make_course(status="published"),
             title="File Lesson",
+            is_published=True,
         )
 
     @pytest.fixture
@@ -481,8 +489,10 @@ class TestLessonMaterialUpload:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
-        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+        course = make_course(teacher=other_teacher, status="published")
+        lesson = Lesson.objects.create(
+            course=course, title="Foreign Lesson", is_published=True
+        )
 
         uploaded_file = SimpleUploadedFile(
             "foreign.pdf",
@@ -512,8 +522,10 @@ class TestLessonMaterialUpload:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
-        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+        course = make_course(teacher=other_teacher, status="published")
+        lesson = Lesson.objects.create(
+            course=course, title="Foreign Lesson", is_published=True
+        )
 
         client = APIClient()
         client.force_authenticate(user=teacher)
@@ -577,8 +589,10 @@ class TestLessonMaterialUpload:
             password="pass",
             role=User.Role.TEACHER,
         )
-        course = make_course(teacher=other_teacher)
-        lesson = Lesson.objects.create(course=course, title="Foreign Lesson")
+        course = make_course(teacher=other_teacher, status="published")
+        lesson = Lesson.objects.create(
+            course=course, title="Foreign Lesson", is_published=True
+        )
 
         uploaded_file = SimpleUploadedFile(
             "admin-test.pdf",
@@ -606,10 +620,11 @@ class TestLessonMaterialUpload:
 class TestLessonDescriptionGeneration:
     def test_successful_generation(self, teacher, make_course):
         lesson = Lesson.objects.create(
-            course=make_course(teacher=teacher),
+            course=make_course(teacher=teacher, status="published"),
             title="Python",
             content="Змінні та типи даних",
             description="Старий опис",
+            is_published=True,
         )
 
         client = APIClient()
@@ -655,8 +670,9 @@ class TestLessonDescriptionGeneration:
 
     def test_llm_failure_raises_error(self, teacher, make_course):
         lesson = Lesson.objects.create(
-            course=make_course(teacher=teacher),
+            course=make_course(teacher=teacher, status="published"),
             title="Python",
+            is_published=True,
         )
 
         client = APIClient()
@@ -700,8 +716,9 @@ class TestLessonDescriptionGeneration:
 
     def test_full_queue_returns_503(self, teacher, make_course):
         lesson = Lesson.objects.create(
-            course=make_course(teacher=teacher),
+            course=make_course(teacher=teacher, status="published"),
             title="Python",
+            is_published=True,
         )
 
         client = APIClient()

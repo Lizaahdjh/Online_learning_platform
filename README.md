@@ -36,21 +36,24 @@
 стеку C# / ASP.NET Core обрано **Django** та **Django REST Framework**, які
 забезпечують реалізацію всіх необхідних архітектурних і функціональних вимог.
 
+---
+
 ### Основні технології
 
-| Технологія | Версія | Призначення |
+| Технологія | Версія / Пакет | Призначення |
 |---|---|---|
 | Python | 3.13.5 | Основна мова програмування |
 | Django | 5.2.19 (LTS) | Серверний вебфреймворк |
-| Django REST Framework | 3.18.0 | Розробка REST API |
+| Django REST Framework | 3.18.3 | Розробка REST API |
+| djangorestframework-simplejwt | >= 5.5 | JWT-автентифікація (`access` / `refresh`) |
 | MySQL | 8.0.46 | Система керування базами даних |
 | mysqlclient | 2.3.2 | Драйвер підключення до MySQL |
 | Django ORM | Вбудований | Об'єктно-реляційне відображення |
 | drf-spectacular | 0.30.0 | Генерація документації OpenAPI |
 | Swagger UI | — | Інтерактивна документація API |
-| pytest | 9.2.0 | Автоматизоване тестування |
-| pytest-django | 4.14.0 | Тестування Django-застосунку |
+| django-cors-headers | 4.9.0 | Налаштування політики CORS |
 | django-filter | 23.5 | Фільтрація колекцій |
+| pytest / pytest-django / pytest-cov | 9.2.0 / 4.14.0 / 4.1.0 | Автоматизоване тестування та покриття |
 | Black | 26.10.1 | Форматування коду |
 | Ruff | 0.17.6 | Статичний аналіз коду |
 
@@ -260,11 +263,98 @@ http://127.0.0.1:8000/media/lesson_materials/<filename>
 
 ## Аутентифікація та RBAC
 
-На поточному етапі, до впровадження JWT, використовуються **Basic Authentication** та **Session Authentication**.
+- `POST /auth/register/` — реєстрація (роль завжди `student`, поле `role` ігнорується).
+- `POST /auth/login/` — вхід, пара `access` + `refresh`; claims: `sub`, `email`, `role`, `authority`, `first_name`, `last_name`, `iss=online_learning`, `iat`, `exp`, `jti`.
+- `POST /auth/refresh/` — ротація пари; старий refresh → blacklist; повторний → 401.
+- `POST /auth/logout/` — access (Bearer) + refresh у тілі; **204**; ідемпотентний (повторний/чужий/невідомий → 204); відкликає лише поточний refresh.
+- `GET /auth/me/` — поточний користувач.
+- `PUT/DELETE /users/<id>/roles/teacher/` — адміністратор призначає/відкликає `teacher`.
 
-У Swagger UI натисніть **Authorize** та введіть облікові дані суперкористувача. Запит на захищений ресурс без авторизації повертає HTTP 401.
+Для захищених запитів передавайте заголовок `Authorization: Bearer <access>`.
 
-> Basic Authentication передає облікові дані в кожному запиті. Використовуйте цей механізм лише локально або через захищене HTTPS-з'єднання.
+### CSRF
+
+### Чому CSRF не застосовний до API
+API використовує **Bearer-токен** у заголовку `Authorization`, який клієнт додає
+явно (JavaScript / HTTP-клієнт). Браузер **не надсилає** його автоматично на
+сторонні запити, тому CSRF-атака не може використати облікові дані користувача.
+
+`SessionAuthentication` прибрано з `DEFAULT_AUTHENTICATION_CLASSES`.
+`CsrfViewMiddleware` залишається лише для Django Admin (session + cookie),
+де CSRF **застосовний**.
+
+### CSRF там, де він застосовний (Django Admin)
+- `CsrfViewMiddleware` у `MIDDLEWARE` (після `CommonMiddleware`).
+- Форми Admin містять `{% csrf_token %}` → приховане поле `csrfmiddlewaretoken`.
+- POST без токена → **403 Forbidden**.
+- `SESSION_COOKIE_SAMESITE = "Lax"` (за замовчуванням у Django).
+
+### SameSite
+- `Strict` — кукі не надсилається з іншого site.
+- `Lax` (за замовчуванням) — дозволяє GET-переходи, блокує POST зі сторонніх форм.
+- `None` — потребує `Secure`.
+- **SameSite не замінює** CSRF-токен: якщо атакуючий і сайт на одному `site`
+  (різні порти) — кукі все одно надсилається.
+
+### Що CSRF-захист НЕ робить
+- Не перевіряє згоду користувача.
+- Не замінює авторизацію (RBAC).
+- Не робить форму одноразовою (повторний POST — окреме бізнес-правило).
+- Не захищає від XSS (потрібні окремі заходи — `escape()`, CSP).
+
+### Демо 
+Окремий застосунок `csrf_demo/` (лише при `DEBUG=True` або `pytest`) показує:
+- `GET /csrf-demo/` — форма з CSRF-токеном (безпечна).
+- `POST /csrf-demo/safe/register/` — `@csrf_protect`, без токена → 403.
+- `POST /csrf-demo/unsafe/register/` — `@csrf_exempt`, без токена → 200 (вразливість).
+- `GET /csrf-demo/attacker/` — стороння сторінка з формами на `/safe/` і `/unsafe/`.
+- `GET /csrf-demo/reset/` — скинути лічильник.
+
+### Тести
+- `config/test_csrf.py` — 7 тестів (JWT без CSRF → OK; Admin без CSRF → 403; з CSRF → 200/302; middleware; SessionAuthentication прибрано).
+- `csrf_demo/tests.py` — 6 тестів (форма, unsafe/safe, attacker, reset).
+- Використовується `Client(enforce_csrf_checks=True)` для перевірки CSRF (за замовчуванням Django test client вимикає перевірку).
+
+### HSTS Preload
+`SECURE_HSTS_PRELOAD = True` — свідоме рішення для повної відповідності
+`check --deploy`. HSTS preload — незворотний крок: після подання до
+браузерного preload-списку прибрати сайт дуже важко. Для навчального
+проєкту preload увімкнено, щоб `check --deploy` був чистий (0 issues).
+У реальному prod перед увімкненням preload переконайтеся, що сайт
+працює через HTTPS на всіх піддоменах і готовий до незворотного кроку.
+
+## CORS, HTTPS і захисні заголовки
+
+### CORS
+- `django-cors-headers`; `CORS_ALLOWED_ORIGINS` — точний список (не `*`):
+  `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:5173`, `http://127.0.0.1:5173`.
+- `CORS_ALLOW_CREDENTIALS = False` — для Bearer-токена (не cookie).
+- `CORS_ALLOW_HEADERS` містить `authorization`, `content-type`, `x-csrftoken`, `x-requested-with`, `x-demo`.
+- `CorsMiddleware` — **перед** `SessionMiddleware` і `CommonMiddleware`.
+- `OPTIONS` preflight обробляється автоматично; для `X-Demo` браузер шле `OPTIONS` → `204` + `Access-Control-Allow-Headers: x-demo` → `GET`.
+
+### HTTPS
+- `SECURE_SSL_REDIRECT = True` (production / `ENABLE_HTTPS_REDIRECT=1`).
+- `SESSION_COOKIE_SECURE = True`, `CSRF_COOKIE_SECURE = True`.
+- `SECURE_HSTS_SECONDS = 31536000`, `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, `SECURE_HSTS_PRELOAD = False`.
+- `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`.
+
+### Захисні заголовки
+- `SECURE_CONTENT_TYPE_NOSNIFF = True` → `X-Content-Type-Options: nosniff`.
+- `X_FRAME_OPTIONS = "DENY"` → `X-Frame-Options: DENY`.
+- `SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"` → `Referrer-Policy: strict-origin-when-cross-origin`.
+
+### Демо
+- `python manage.py runserver` → API на `http://127.0.0.1:8000`.
+- `python cors_demo/serve.py` → сторінка на `http://127.0.0.1:3000` (дозволений) і `3001` (недозволений).
+- `GET /cors-demo/` — HTML-сторінка з кнопками «Перевірити сервер», «Отримати курси», «Отримати курси із X-Demo».
+- `GET /cors-demo/stub/` — мінімальна сторінка для тестів.
+
+### Тести
+- `config/test_cors.py` — 11 тестів (allowed/blocked origin, preflight, headers, HTTPS, settings).
+- `cors_demo/tests.py` — 2 тести (HTML-сторінка, stub).
+
+---
 
 ### Ролі та права доступу
 
@@ -274,12 +364,7 @@ http://127.0.0.1:8000/media/lesson_materials/<filename>
 | `teacher` | Створення та редагування власних курсів і уроків; перегляд записів на власні курси |
 | `student` | Перегляд опублікованих курсів, запис на курси, перегляд лише власних записів |
 
-Перевірки прав доступу реалізовані в `users/permissions.py`:
-
-- `IsAdmin`;
-- `IsTeacherOrAdmin`;
-- `IsOwnerTeacherOrAdmin`;
-- `IsStudent`.
+Перевірки прав доступу реалізовані в `users/permissions.py`: `IsAdmin`, `IsTeacherOrAdmin`, `IsOwnerTeacherOrAdmin`, `IsStudent`.
 
 ---
 
@@ -448,104 +533,171 @@ python -m black .
 ```text
 online_learning_django/
 │
-├── config/                          # Налаштування, URL, health, RFC 7807
-│   ├── __init__.py
-│   ├── asgi.py
-│   ├── wsgi.py
-│   ├── settings.py                  # Конфігурація (MySQL, DRF, LOGGING)
-│   ├── urls.py                      # Маршрутизація + Swagger
-│   ├── views.py                     # health_check
-│   ├── exceptions.py                # RFC 7807 + доменні винятки
-│   ├── filters.py                   # SafeSearchFilter, DeterministicOrderingFilter
-│   ├── mixins.py                    # ReadAfterWriteMixin
-│   └── pagination.py                # StandardPagination (max_page_size=100)
+├── config/                          # Налаштування, URL, health, RFC 7807, фонові задачі, зовнішні сервіси
+│   ├── management/                  # Management-команди проєкту
+│   │   └── commands/                # Кастомні команди manage.py
+│   │       ├── __init__.py          # Пакет команд
+│   │       └── runworker.py         # Команда запуску фонового воркера
+│   ├── migrations/                  # Міграції застосунку config
+│   ├── __init__.py                  # Ініціалізація пакета config
+│   ├── apps.py                      # Конфігурація Django-застосунку config
+│   ├── asgi.py                      # ASGI-точка входу
+│   ├── background_jobs.py           # Черга фонових задач (BackgroundTaskQueue)
+│   ├── background_worker.py         # Фоновий виконавець задач
+│   ├── exceptions.py                # Глобальний обробник помилок (RFC 7807) та доменні винятки
+│   ├── filters.py                   # Безпечний пошук та детерміноване сортування
+│   ├── geocoding.py                 # Інтеграція сервісу геокодування з кешем і тайм-аутом
+│   ├── health.py                    # Перевірка стану застосунку та БД
+│   ├── llm_service.py               # Інтеграція LLM-сервісу з кешем і тайм-аутом
+│   ├── mixins.py                    # Міксини для views/серіалізаторів (напр., ReadAfterWriteMixin)
+│   ├── models.py                    # Допоміжні/системні моделі конфігурації
+│   ├── options.py                   # Конфігураційні опції та константи
+│   ├── pagination.py                # Пагінація відповідей API
+│   ├── settings.py                  # Основні налаштування Django, БД, DRF, JWT та логування
+│   ├── test_background_jobs.py      # Тести фонової черги та воркера
+│   ├── test_external.py             # Тести зовнішніх інтеграцій
+│   ├── test_llm.py                  # Тести LLM-сервісу
+│   ├── tests.py                     # Базові тести конфігурації та health-check
+│   ├── urls.py                      # Головна маршрутизація URL та Swagger/OpenAPI
+│   ├── views.py                     # Контролери/представлення системних endpoints
+│   ├── wsgi.py                      # WSGI-точка входу
+│   └── xss_demo.py                  # Демонстрація/перевірка сценаріїв XSS
 │
-├── users/                           # Кастомний User + ролі
-│   ├── models.py                    # User (admin/teacher/student)
-│   ├── admin.py
-│   ├── permissions.py               # RBAC: IsAdmin, IsTeacherOrAdmin, ...
-│   ├── repositories.py
-│   ├── tests.py
-│   ├── views.py
-│   └── migrations/
-│       └── 0001_initial.py
+├── users/                           # Кастомний User, ролі, права доступу, JWT/auth
+│   ├── migrations/                  # Міграції моделі користувача
+│   │   ├── __init__.py              # Пакет міграцій users
+│   │   └── 0001_initial.py          # Початкова міграція користувачів
+│   ├── __init__.py                  # Ініціалізація пакета users
+│   ├── admin.py                     # Реєстрація моделі User в адмінпанелі
+│   ├── apps.py                      # Конфігурація застосунку users
+│   ├── authorities.py               # Логіка повноважень та ролей користувачів
+│   ├── models.py                    # Модель User (admin, teacher, student)
+│   ├── password_hasher.py           # Налаштування/обгортка хешування паролів
+│   ├── permissions.py               # RBAC-пермішени доступу
+│   ├── repositories.py              # Репозиторний шар доступу до даних користувачів
+│   ├── serializers.py               # Серіалізатори реєстрації, профілю та ролей
+│   ├── services.py                  # Бізнес-логіка автентифікації та керування ролями
+│   ├── tests.py                     # Тести користувачів, автентифікації та RBAC
+│   ├── validators.py                # Валідатори полів користувача
+│   └── views.py                     # Endpoints автентифікації та керування користувачами/ролями
 │
-├── courses/                         # Course, Category
-│   ├── models.py
-│   ├── serializers.py
-│   ├── views.py                     # CourseViewSet + RBAC
-│   ├── repositories.py
-│   ├── services.py
-│   ├── exceptions.py
-│   ├── filters.py
-│   ├── admin.py
-│   ├── tests.py
-│   └── migrations/
-│       └── 0001_initial.py
+├── courses/                         # Category, Course, валідатори, фільтри, індекс 0003, seed_performance_data
+│   ├── management/                  # Management-команди курсів
+│   │   └── commands/                # Кастомні команди для courses
+│   │       └── seed_performance_data.py # Генерація тестових даних для перевірки продуктивності
+│   ├── migrations/                  # Міграції моделей курсів і категорій
+│   │   ├── __init__.py              # Пакет міграцій courses
+│   │   ├── 0001_initial.py          # Початкова схема Category та Course
+│   │   ├── 0002_course_latitude_course_location_course_longitude_and_more.py # Додаткові поля курсу та локації
+│   │   └── 0003_course_course_status_created_idx.py # Індекс для оптимізації вибірки курсів
+│   ├── __init__.py                  # Ініціалізація пакета courses
+│   ├── admin.py                     # Адміністрування категорій і курсів
+│   ├── apps.py                      # Конфігурація застосунку courses
+│   ├── exceptions.py                # Доменні винятки курсів
+│   ├── filters.py                   # Фільтри каталогу курсів
+│   ├── models.py                    # Моделі Category та Course
+│   ├── repositories.py              # Запити до БД для курсів та оптимізація (N+1)
+│   ├── serializers.py               # Read/Write DTO-серіалізатори курсів
+│   ├── services.py                  # Бізнес-правила створення, публікації та видалення курсів
+│   ├── test_injection.py            # Тести захищеності від ін'єкцій
+│   ├── test_xss.py                  # Тести захищеності від XSS
+│   ├── tests.py                     # Інтеграційні та unit-тести курсів
+│   ├── validators.py                # Валідація даних та обкладинок курсів
+│   └── views.py                     # CourseViewSet та пов'язані endpoints
 │
-├── lessons/                         # Lesson, LessonMaterial
-│   ├── models.py
-│   ├── serializers.py
-│   ├── views.py                     # LessonViewSet, LessonMaterialViewSet
-│   ├── repositories.py
-│   ├── services.py
-│   ├── exceptions.py
-│   ├── validators.py                # Валідація файлів (тип, розмір)
-│   ├── admin.py
-│   ├── tests.py
-│   └── migrations/
-│       └── 0001_initial.py
+├── lessons/                         # Lesson, LessonMaterial, валідація файлів
+│   ├── migrations/                  # Міграції уроків і матеріалів
+│   │   ├── __init__.py              # Пакет міграцій lessons
+│   │   └── 0001_initial.py          # Початкова схема Lesson та LessonMaterial
+│   ├── __init__.py                  # Ініціалізація пакета lessons
+│   ├── admin.py                     # Адміністрування уроків і матеріалів
+│   ├── apps.py                      # Конфігурація застосунку lessons
+│   ├── exceptions.py                # Доменні винятки уроків і матеріалів
+│   ├── models.py                    # Моделі Lesson та LessonMaterial
+│   ├── repositories.py              # Запити до БД для уроків і матеріалів
+│   ├── serializers.py               # Серіалізатори уроків і завантаження файлів
+│   ├── services.py                  # Бізнес-логіка уроків, матеріалів та генерації опису
+│   ├── tests.py                     # Тести уроків, матеріалів і валідації файлів
+│   ├── validators.py                # Валідація типу та розміру завантажених файлів
+│   └── views.py                     # LessonViewSet та LessonMaterialViewSet
 │
-├── enrollments/                     # Enrollment
-│   ├── models.py                    # UniqueConstraint (student, course)
-│   ├── serializers.py
-│   ├── views.py                     # EnrollmentViewSet + вкладений endpoint
-│   ├── repositories.py
-│   ├── services.py
-│   ├── exceptions.py
-│   ├── admin.py
-│   ├── tests.py
-│   └── migrations/
-│       └── 0001_initial.py
+├── enrollments/                     # Enrollment, підтвердження запису
+│   ├── migrations/                  # Міграції записів на курси
+│   │   ├── __init__.py              # Пакет міграцій enrollments
+│   │   └── 0001_initial.py          # Початкова схема Enrollment
+│   ├── __init__.py                  # Ініціалізація пакета enrollments
+│   ├── admin.py                     # Адміністрування записів на курси
+│   ├── apps.py                      # Конфігурація застосунку enrollments
+│   ├── confirmation.py              # Логіка підтвердження/обробки запису на курс
+│   ├── exceptions.py                # Доменні винятки записів на курси
+│   ├── models.py                    # Модель Enrollment та обмеження унікальності
+│   ├── repositories.py              # Запити до БД для записів на курси
+│   ├── serializers.py               # Серіалізатори створення, оновлення та перегляду записів
+│   ├── services.py                  # Бізнес-правила запису студентів на курси
+│   ├── tests.py                     # Тести записів на курси та вкладеного endpoint-у
+│   └── views.py                     # EnrollmentViewSet та запис на курс за course_id
 │
 ├── learning_progress/               # LessonProgress
-│   ├── models.py                    # UniqueConstraint (student, lesson)
-│   ├── views.py
-│   ├── repositories.py
-│   ├── services.py
-│   ├── admin.py
-│   ├── tests.py
-│   └── migrations/
-│       └── 0001_initial.py
+│   ├── migrations/                  # Міграції прогресу навчання
+│   │   ├── __init__.py              # Пакет міграцій learning_progress
+│   │   └── 0001_initial.py          # Початкова схема LessonProgress
+│   ├── __init__.py                  # Ініціалізація пакета learning_progress
+│   ├── admin.py                     # Адміністрування прогресу проходження уроків
+│   ├── apps.py                      # Конфігурація застосунку learning_progress
+│   ├── models.py                    # Модель LessonProgress та обмеження унікальності
+│   ├── repositories.py              # Запити до БД для прогресу студентів
+│   ├── services.py                  # Бізнес-логіка відстеження прогресу
+│   ├── tests.py                     # Тести прогресу проходження уроків
+│   └── views.py                     # Endpoints для роботи з прогресом
 │
 ├── quizzes/                         # Quiz, Question, QuizAttempt
-│   ├── models.py
-│   ├── views.py
-│   ├── repositories.py
-│   ├── services.py
-│   ├── exceptions.py
-│   ├── admin.py
-│   ├── tests.py
-│   └── migrations/
-│       └── 0001_initial.py
+│   ├── migrations/                  # Міграції тестувань
+│   │   ├── __init__.py              # Пакет міграцій quizzes
+│   │   └── 0001_initial.py          # Початкова схема Quiz, Question, QuizAttempt
+│   ├── __init__.py                  # Ініціалізація пакета quizzes
+│   ├── admin.py                     # Адміністрування тестів, питань та спроб
+│   ├── apps.py                      # Конфігурація застосунку quizzes
+│   ├── exceptions.py                # Доменні винятки тестувань
+│   ├── models.py                    # Моделі Quiz, Question та QuizAttempt
+│   ├── repositories.py              # Запити до БД для тестів і спроб проходження
+│   ├── services.py                  # Бізнес-логіка створення та проходження тестів
+│   ├── tests.py                     # Тести тестувань і підрахунку результатів
+│   └── views.py                     # Endpoints для тестів, питань і спроб
 │
-├── docs/                            # Документація
-│   ├── er_diagram.md                # ER-діаграма (Mermaid)
-│   ├── er-diagrama.svg              # ER-діаграма (SVG)
-│   └── stage-1-3-checklist.md       # Відповідність вимогам Етапів 1–3
+├── docs/                            # Документація (ER-діаграма, чекліст)
+│   ├── er_diagram.md                # ER-діаграма у форматі Mermaid
+│   ├── er-diagrama.svg              # Експортована ER-діаграма у форматі SVG
+│   └── stage-checklist.md           # Чекліст відповідності вимогам етапів
 │
-├── .env                             # Локальні змінні (НЕ в Git)
-├── .env.example                     # Шаблон
-├── .gitignore
-├── .gitattributes
+├── evidence/                        # Артефакти запуску тестів
+│   └── pytest-results.txt           # Збережений вивід прогону pytest
+│
+├── cache/                           # Локальний кеш
+├── htmlcov/                         # Звіт покриття тестами (pytest-cov)
+├── media/                           # Завантажені медіафайли
+│
+├── .coverage                        # Локальні дані покриття коду тестами
+├── .env                             # Локальні змінні оточення (НЕ в Git)
+├── .env.example                     # Шаблон змінних оточення
+├── .gitattributes                   # Налаштування атрибутів Git
+├── .gitignore                       # Виключення файлів і директорій із Git
+├── body.json                        # Тестові дані запитів/відповідей (body)
 ├── conftest.py                      # Спільні фікстури pytest
-├── manage.py
-├── pyproject.toml                   # Ruff + Black
-├── pytest.ini                       # pytest + pytest-django
-├── requirements.txt                 # Прод-залежності
-├── requirements-dev.txt             # Прод + dev (ruff, black, pytest)
-├── schema.yaml                      # Згенерований OpenAPI-контракт
-└── README.md                        # Цей файл
+├── db.sqlite3                       # Локальна база даних SQLite
+├── lesson.json                      # Тестовий JSON-файл для запитів уроків
+├── login.json                       # Тестовий JSON-файл для входу
+├── login_wrong.json                 # Тестовий JSON-файл для некоректного входу
+├── logout.json                      # Тестовий JSON-файл для виходу
+├── manage.py                        # Утиліта керування Django-проєктом
+├── pyproject.toml                   # Конфігурація форматування та лінтерів (Black, Ruff)
+├── pytest.ini                       # Конфігурація запуску тестів pytest
+├── README.md                        # Загальний опис та інструкція запуску проєкту
+├── refresh.json                     # Тестовий JSON-файл для оновлення токена
+├── register.json                    # Тестовий JSON-файл для реєстрації
+├── register_hacker.json             # Тестовий JSON-файл для перевірки спроб підвищення прав
+├── requirements-dev.txt             # Залежності для розробки, форматування та тестування
+├── requirements.txt                 # Основні залежності застосунку
+└── schema.yaml                      # Специфікація OpenAPI 3.0.3
 ```
 
 > Дерево відображає структуру, наведену в документації проєкту. Якщо фактичний склад файлів у репозиторії відрізняється, синхронізуйте цей розділ із поточною структурою.
@@ -556,71 +708,49 @@ online_learning_django/
 
 ### Етап 1. Ініціалізація проєкту та проєктування моделі даних — 12 балів
 
-- [x] Створено Git-репозиторій, `.gitignore`, `pyproject.toml` (Ruff + Black).
-- [x] Підготовлено каркас проєкту; локальний запуск і `/health/`.
-- [x] Спроєктовано доменну модель із 10 сутностей.
-- [x] Створено ER-діаграму (`docs/er_diagram.md`).
-- [x] Налаштовано MySQL, міграції, репозиторний і сервісний шари.
+- [x] Створено Git-репозиторій, налаштовано структуру проєкту, `.gitignore`, `.gitattributes`, `pyproject.toml` (Ruff + Black) та `README.md`.
+- [x] Підготовлено каркас проєкту; забезпечено локальний запуск і роботу endpoint-у перевірки стану `GET /health/` (`200` / `503`).
+- [x] Спроєктовано доменну модель (10 сутностей у `*/models.py`) та побудовано ER-діаграму (`docs/er_diagram.md`, `docs/er-diagrama.svg`).
+- [x] Підключено MySQL 8, оголошено моделі даних, створено та застосовано міграції (`0001_initial.py`).
+- [x] Реалізовано репозиторний і сервісний шари (`repositories.py`, `services.py`) із поділом відповідальностей.
 
-### Етап 2. CRUD, зв'язки, N+1 та обробка помилок — 13 балів
+### Етап 2. Операції CRUD, зв'язки між сутностями та обробка помилок — 13 балів
 
-- [x] Реалізовано CRUD для `Course`, `Lesson`, `Enrollment`.
-- [x] Реалізовано зв'язки 1:N, зокрема `Course → Lesson` і `Course → Enrollment`, та вкладені дані.
-- [x] Оптимізовано запити за допомогою `select_related`, `prefetch_related`, `annotate`.
-- [x] Додано пагінацію (1–100), фільтрацію, сортування та пошук.
-- [x] Реалізовано валідацію, RFC 7807 та відповідні HTTP-коди.
-- [x] Додано Swagger UI (`/api/docs/`).
-- [x] Реалізовано DTO для списку та детальної інформації про курс (`CourseListSerializer`, `CourseDetailSerializer`).
-- [x] Додано детерміноване сортування з `id` як резервним критерієм.
-- [x] Реалізовано вкладений endpoint `POST /api/enrollments/course/{id}/`.
-- [x] Реалізовано перевірки даних у серіалізаторах.
-- [x] Додано бізнес-правила та багатопольову валідацію.
-- [x] Створено доменні винятки: `DomainException`, `NotFoundException`, `ConflictException`, `UnprocessableException`.
-- [x] Реалізовано глобальний обробник RFC 7807 із `traceId`.
-- [x] Передбачено приховування stack trace від клієнта.
+- [x] Реалізовано повний CRUD для ключових ресурсів (`Course`, `Lesson`, `Enrollment`, а також модулі матеріалів, прогресу й тестів).
+- [x] Налаштовано зв'язки `1:N` (`Course → Lesson`, `Course → Enrollment`, `Lesson → LessonMaterial`) та повернення вкладених даних (`CourseDetailSerializer`, вкладений `POST /api/enrollments/course/{course_id}/`).
+- [x] Виявлено та усунено проблему `N+1` за допомогою `select_related`, `prefetch_related` і агрегацій у репозиторіях; додано тести на кількість запитів.
+- [x] Реалізовано пагінацію (`StandardPagination`, `max_page_size=100`), фільтрацію (`django-filter`), пошук (`SafeSearchFilter`) та детерміноване сортування (`DeterministicOrderingFilter` із резервним ключем `id`).
+- [x] Реалізовано валідацію вхідних даних, єдиний формат помилок RFC 7807 (`config/exceptions.py`, `traceId`, приховування stack trace) та відповідні HTTP-коди (`400`, `401`, `403`, `404`, `409`, `422`, `500`).
 
-## Етап 3.
+### Етап 3. Документування, тестування та робота з файлами — 14 балів
 
-- [x] OpenAPI 3.0.3: файл `schema.yaml` генерується без warnings.
-- [x] Swagger UI з описами всіх endpoints через `@extend_schema_view`.
-- [x] Інтеграційні тести: **35 passed** (`pytest`).
-- [x] Завантаження файлів через `LessonMaterialViewSet`.
-- [x] Валідація типу та розміру файлів.
-- [x] Повернення URL файлів у відповідях API.
-- [x] Збереження завантажених файлів у каталозі `media/`.
+- [x] Згенеровано специфікацію OpenAPI 3.0.3 (`schema.yaml` через `drf-spectacular`) та підключено інтерактивний перегляд Swagger UI (`/api/docs/`).
+- [x] Основні endpoints супроводжуються описами через `@extend_schema_view` / `@extend_schema`.
+- [x] Розроблено інтеграційні тести (`pytest` + `conftest.py`, фікстури `api`, `make_course`, `teacher`, `student`, `admin_api`) із використанням окремої тестової БД (`test_<DB_NAME>`) та тимчасових медіафайлів.
+- [x] Реалізовано завантаження, валідацію типу й розміру (`lessons/validators.py` — `.pdf`, `.mp4`, `.webm`, ліміт `FILE_UPLOAD_MAX_SIZE_MB`) та віддачу URL файлів через `LessonMaterialViewSet`.
 
-## Етап 4: Фонові задачі, зовнішні API та оптимізація
+### Етап 4. Фонове опрацювання задач, зовнішні інтеграції та оптимізація — 15 балів
 
-### Фонові задачі
+- [x] Винесено конфігурацію (`dev`/`prod`) і секрети у змінні оточення (`.env.example`, `config/settings.py`).
+- [x] Реалізовано фонове опрацювання без зовнішнього брокера (`config/background_jobs.py`, `config/background_worker.py`, команда `runworker`, `POST /api/lessons/{id}/generate-description/`, `GET /jobs/{job_id}/`).
+- [x] Реалізовано виклики зовнішніх REST-сервісів із тайм-аутом, обробкою помилок і кешуванням (`config/geocoding.py`, `config/llm_service.py` + тести).
+- [x] Підготовлено тестові дані (`seed_performance_data`), додано індекс (`0003_course_course_status_created_idx.py`) та оформлено блок перевірки запиту через `EXPLAIN ANALYZE`.
 
-- **Черга:** `config/background_jobs.py` — `BackgroundTaskQueue` (100 задач, `put_nowait` для неблокування).
-- **Worker:** `config/background_worker.py` — запускається лише при `RUN_MAIN=="true"`.
-- **Endpoint:** `POST /api/lessons/{id}/generate-description/` → `202 Accepted` з `job_id`.
-- **Статус:** `GET /jobs/{job_id}/` → `{"status": "pending"|"processing"|"done"|"failed"}`.
+### Етап 5. Автентифікація на основі веб-токенів (JWT) — 17 балів
 
-### Зовнішні API
+- [x] Реалізовано endpoints реєстрації та входу (`POST /auth/register/`, `POST /auth/login/`) із хешуванням паролів (`users/password_hasher.py`).
+- [x] Підключено видачу та перевірку JWT (`djangorestframework-simplejwt`, `Authorization: Bearer <access>`, `GET /auth/me/`).
+- [x] Реалізовано роботу з парою токенів `access` / `refresh`, оновлення (`POST /auth/refresh/`) та вихід/відкликання токена (`POST /auth/logout/`).
 
-- **Nominatim:** `config/geocoding.py` — кеш 60/10 хв, тайм-аут 5 с.
-- **LLM (Gemini):** `config/llm_service.py` — OpenAI-сумісний, кеш 1 год, тайм-аут 15 с, `mock` і `openai_compat`.
+### Етап 6. Авторизація та захист від типових атак — 17 балів
 
-### Оптимізація БД
+- [x] Реалізовано RBAC (`admin`, `teacher`, `student` у `users/permissions.py`: `IsAdmin`, `IsTeacherOrAdmin`, `IsOwnerTeacherOrAdmin`, `IsStudent`), перевірку належності ресурсів та endpoints керування ролями (`/users/<user_id>/roles/teacher/`).
+- [x] Додано тести безпеки (`courses/test_injection.py`, `courses/test_xss.py`, `config/xss_demo.py`) та зафіксовано підхід до захисту від типових вразливостей, CORS і заголовків безпеки.
 
-**До індексу:**
-```sql
-EXPLAIN ANALYZE
-SELECT id FROM courses_course
-WHERE status = 'published' AND price >= 5000
-ORDER BY created_at DESC, id DESC
-LIMIT 20;
-```
----
+### Етап 7. Зовнішня автентифікація (OAuth), керування секретами та валідація — 12 балів
 
-## Наступні етапи розробки
-
-| Етап | Заплановані роботи | Статус |
-|---|---|---|
-| Етап 5 | JWT із парою токенів Access + Refresh | ⏳ Заплановано |
-| Етап 6+ | WebSocket, Django Channels, відеохостинг, AI-перевірка відповідей, мікросервіс прогресу | ⏳ Заплановано |
+- [x] Винесено секрети з коду та підготовлено тестові сценарії перевірки реєстрації/запитів (зокрема `register.json`, `register_hacker.json`) і валідації вхідних даних.
+- [ ] Доукомплектувати / перевірити OAuth (*authorization code flow*), політику ротації секретів і фінальний чек-лист безпеки перед здачею.
 
 ---
 
@@ -643,20 +773,22 @@ LIMIT 20;
 
 Повна ER-діаграма у форматі Mermaid міститься у файлі [`docs/er_diagram.md`](docs/er_diagram.md).
 SVG-версія: у файлі [`docs/er-diagrama.svg`](docs/er-diagrama.svg).
+
 ---
 
 ## Плани на майбутнє
 
-Подальший розвиток платформи передбачає такі можливості:
+Подальший розвиток платформи передбачає такі напрями в межах наступних етапів і семестрів курсу:
 
-- **JWT-автентифікація** — використання `djangorestframework-simplejwt` для access і refresh токенів.
-- **Повноцінний RBAC** — розмежування прав доступу для адміністраторів, викладачів і студентів.
 - **Реальний час** — інтеграція Django Channels та WebSocket для відображення online-статусу й надсилання сповіщень про нові матеріали та оцінки.
 - **Відеохостинг** — інтеграція із зовнішніми сервісами, наприклад Vimeo або S3 + CloudFront.
 - **AI-перевірка відкритих відповідей** — використання OpenAI API або Hugging Face (`sentence-transformers`).
 - **Мікросервіс прогресу** — окремий сервіс для обліку навчального прогресу та видачі сертифікатів.
-- **Моніторинг** — використання Prometheus і Grafana для відстеження стану системи.
-- **Docker** — створення `docker-compose.yml` для спрощення локального запуску та розгортання проєкту.
+- **Брокер повідомлень та черги** — перенесення фонових черг і брокера повідомлень (`RabbitMQ` / `Kafka`).
+- **Кешування** — використання `Redis` для прискорення доступу до даних.
+- **Моніторинг і спостережуваність** — використання Prometheus, Grafana та OpenTelemetry для відстеження стану системи.
+- **Контейнеризація** — створення `docker-compose.yml` для спрощення локального запуску та розгортання проєкту.
+
 ---
 
 ## Ліцензія
@@ -664,25 +796,7 @@ SVG-версія: у файлі [`docs/er-diagrama.svg`](docs/er-diagrama.svg).
 Навчальний проєкт (семестр 7).
 
 
-## Автентифікація та RBAC (JWT)
 
-- `POST /auth/register/` — реєстрація користувача з роллю `student` (хешування паролів через `bcrypt`).
-- `POST /auth/login/` — вхід, видача пари токенів `access` і `refresh`.
-- `POST /auth/refresh/` — оновлення пари токенів за `refresh`-токеном.
-- `POST /auth/logout/` — вихід із системи та відкликання `refresh`-токена (`token_blacklist`).
-- `GET /auth/me/` — інформація про поточного користувача.
-- `PUT/DELETE /users/<user_id>/roles/teacher/` — призначення/відкликання ролі `teacher` адміністратором.
-
-Для захищених запитів передавайте заголовок `Authorization: Bearer <access>`.
-
-## Відповідність
-
-| Вимога варіанта | Стан | Де реалізовано |
-|---|---|---|
-| User (admin/teacher/student) | ✅ | `users/models.py`, `users/permissions.py` |
-| Course, Lesson, Enrollment, Progress, Quiz | ✅ | `courses/`, `lessons/`, `enrollments/`, `learning_progress/`, `quizzes/` |
-| Відео/PDF у сховищі | ✅ (локальне `media/`) | `lessons/validators.py`, `LessonMaterialViewSet` |
-| Зовнішній відео-хостинг/конвертація | ⏳ Етап 6 | `config/video_service.py` (план) |
-| Real-time: online-статус, сповіщення | ⏳ Етап 6 | Django Channels (план) |
-| Мікросервіс прогресу/сертифікатів | ⏳ Етап 6 | окремий сервіс (план) |
-| ШІ: перевірка відкритих відповідей / підказки | ⚠️ Частково | `config/llm_service.py` (генерація опису); `grade_open_answer` — у планах |
+## CSRF
+API використовує Bearer-токен у `Authorization` (не cookie). Браузер не надсилає його
+автоматично → CSRF не застосовний. `SessionAuthentication` вимкнено для pure-JWT режиму.

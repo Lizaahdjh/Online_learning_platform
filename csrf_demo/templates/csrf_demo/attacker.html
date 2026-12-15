@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<title>CSRF Demo — стороння сторінка</title>
+<body style="font:20px/1.6 system-ui;max-width:850px;margin:3rem auto">
+  <h1>Стороння сторінка: «Отримати подарунок»</h1>
+  <p>Обидві кнопки надсилають POST на сайт лабораторії <strong>без CSRF-токена</strong>.</p>
+  <p>Якщо ви вже увійшли в лабораторію (cookie-сесія), браузер додасть кукі автоматично.</p>
+
+  <form method="post" action="{% url 'csrf_demo:unsafe-register' %}">
+    <button>Подарунок: незахищений обробник</button>
+  </form>
+
+  <form method="post" action="{% url 'csrf_demo:safe-register' %}">
+    <button>Подарунок: захищений обробник</button>
+  </form>
+
+  <p>Це різні origins одного site: SameSite=Lax не блокує ці форми.</p>
+  <p><a href="{% url 'csrf_demo:form' %}">Повернутися до форми</a></p>
+</body>
+</html>

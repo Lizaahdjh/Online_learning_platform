@@ -15,13 +15,17 @@ from config import xss_demo
 from config.views import health_check, job_status
 from courses.views import CourseCoverViewSet, CourseViewSet
 from enrollments.views import EnrollmentViewSet
+from learning_progress.views import LessonProgressViewSet
 from lessons.views import LessonMaterialViewSet, LessonViewSet
+from quizzes.views import QuizViewSet
 from users.views import LoginView, logout, manage_teacher_role, me, register
 
 router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
 router.register(r"lessons", LessonViewSet, basename="lesson")
 router.register(r"enrollments", EnrollmentViewSet, basename="enrollment")
+router.register(r"quizzes", QuizViewSet, basename="quiz")
+router.register(r"progress", LessonProgressViewSet, basename="progress")
 router.register(
     r"lesson-materials",
     LessonMaterialViewSet,
@@ -53,11 +57,14 @@ urlpatterns = [
     ),
 ]
 
+# --- Демо-маршрути (лише для DEBUG або pytest) ---
 
 if settings.DEBUG or "pytest" in sys.modules:
     urlpatterns += [
+        path("csrf-demo/", include("csrf_demo.urls")),
         path("xss-demo/unsafe/<int:course_id>/", xss_demo.unsafe_card),
         path("xss-demo/safe/<int:course_id>/", xss_demo.safe_card),
+        path("cors-demo/", include("cors_demo.urls")),
     ]
 
 

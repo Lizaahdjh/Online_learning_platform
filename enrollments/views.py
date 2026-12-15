@@ -6,7 +6,6 @@
 )
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from config.exceptions import (
@@ -16,6 +15,7 @@ from config.exceptions import (
     UnprocessableException,
 )
 from config.mixins import ReadAfterWriteMixin
+from users.permissions import EnrollmentPermission
 
 from .serializers import (
     EnrollmentCreateSerializer,
@@ -74,7 +74,7 @@ from .services import EnrollmentService
     ),
 )
 class EnrollmentViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [EnrollmentPermission]
     lookup_value_regex = "[0-9]+"
     filterset_fields = ["status", "course", "student"]
     search_fields = ["student__username", "course__title"]
@@ -83,7 +83,22 @@ class EnrollmentViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     read_serializer_class = EnrollmentListSerializer
 
     def get_queryset(self):
-        return EnrollmentService.get_queryset()
+        queryset = EnrollmentService.get_queryset()
+        user = self.request.user
+
+        if not user or not user.is_authenticated:
+            return queryset.none()
+
+        if user.role == "student":
+            return queryset.filter(student_id=user.id)
+
+        if user.role == "teacher":
+            return queryset.filter(course__teacher_id=user.id)
+
+        if user.role == "admin":
+            return queryset
+
+        return queryset.none()
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -92,8 +107,60 @@ class EnrollmentViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
             return EnrollmentUpdateSerializer
         return EnrollmentListSerializer
 
+    def create(self, request, *args, **kwargs):
+        """Перевизначено, щоб ловити бізнес-винятки й повертати RFC 7807."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            self.perform_create(serializer)
+        except NotFoundException as exc:
+            return Response(
+                {
+                    "type": "about:blank",
+                    "title": "Ресурс не знайдено",
+                    "status": 404,
+                    "detail": str(exc.detail),
+                    "instance": request.path,
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except ConflictException as exc:
+            return Response(
+                {
+                    "type": "about:blank",
+                    "title": "Конфлікт",
+                    "status": 409,
+                    "detail": str(exc.detail),
+                    "instance": request.path,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        except (UnprocessableException, DomainValidationException) as exc:
+            return Response(
+                {
+                    "type": "about:blank",
+                    "title": "Помилка валідації",
+                    "status": 422,
+                    "detail": str(exc.detail),
+                    "instance": request.path,
+                },
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        instance = self.get_read_queryset().get(pk=serializer.instance.pk)
+        return Response(
+            self.get_read_serializer(instance).data,
+            status=status.HTTP_201_CREATED,
+        )
+
     def perform_create(self, serializer):
         data = serializer.validated_data
+        if self.request.user.role == "teacher":
+            if data["course"].teacher_id != self.request.user.id:
+                from rest_framework.exceptions import PermissionDenied
+
+                raise PermissionDenied(
+                    "Ви можете створювати записи лише для власних курсів."
+                )
         serializer.instance, _ = EnrollmentService.enroll_student(
             data["student"].pk, data["course"].pk
         )

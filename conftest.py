@@ -41,7 +41,10 @@ def api():
 def teacher(db):
     """Викладач."""
     return User.objects.create_user(
-        username="teacher", password="pass", role=User.Role.TEACHER
+        username="teacher",
+        email="teacher@example.com",
+        password="pass",
+        role=User.Role.TEACHER,
     )
 
 
@@ -49,7 +52,10 @@ def teacher(db):
 def student(db):
     """Студент."""
     return User.objects.create_user(
-        username="student", password="pass", role=User.Role.STUDENT
+        username="student",
+        email="student@example.com",
+        password="pass",
+        role=User.Role.STUDENT,
     )
 
 
@@ -57,7 +63,10 @@ def student(db):
 def admin_user(db):
     """Адміністратор."""
     return User.objects.create_user(
-        username="admin", password="pass", role=User.Role.ADMIN
+        username="admin",
+        email="admin@example.com",
+        password="pass",
+        role=User.Role.ADMIN,
     )
 
 

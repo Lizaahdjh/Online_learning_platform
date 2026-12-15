@@ -104,6 +104,7 @@ class TestCourseNPlusOne:
                 category=cat,
                 teacher=teacher,
                 price=(i + 1) * 10,
+                status=Course.Status.PUBLISHED,
             )
         return {"teacher": teacher, "category": cat}
 
@@ -137,7 +138,11 @@ class TestCoursePermissions:
 
     @pytest.fixture
     def other_course(self, make_course, second_teacher):
-        return make_course(title="Other Course", teacher=second_teacher)
+        return make_course(
+            title="Other Course",
+            teacher=second_teacher,
+            status="published",
+        )
 
     @pytest.fixture
     def teacher_api(self, teacher):

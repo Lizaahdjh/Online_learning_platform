@@ -114,9 +114,6 @@ class IsLessonOwnerTeacherOrAdmin(permissions.BasePermission):
         return False
 
 
-
-
-
 class HasAuthority(BasePermission):
     """Policy-перевірка: у JWT має бути хоча б один із `required` дозволів."""
 
@@ -164,3 +161,29 @@ class CanReadOwnEnrollments(HasAuthority):
 
 class CanManageTeacher(HasAuthority):
     required = (Authority.USERS_MANAGE_TEACHER,)
+
+
+class EnrollmentPermission(BasePermission):
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        role = request.user.role
+        action = getattr(view, "action", None)
+        if action in ("metadata", "enroll_in_course", "list", "retrieve"):
+            return role in ("student", "teacher", "admin")
+        if action in ("create", "update", "partial_update", "destroy"):
+            return role in ("admin", "teacher")  # ← teacher теж
+        return False
+
+    def has_object_permission(self, request, view, obj):
+        if request.user.role == "admin":
+            return True
+
+        if request.method in permissions.SAFE_METHODS:
+            if request.user.role == "student":
+                return obj.student_id == request.user.id
+
+            if request.user.role == "teacher":
+                return obj.course.teacher_id == request.user.id
+
+        return False

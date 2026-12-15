@@ -1,5 +1,8 @@
 from django.utils import timezone
 
+from enrollments.models import Enrollment
+from enrollments.repositories import EnrollmentRepository
+
 from .exceptions import (
     AttemptsExhaustedError,
     QuizNotFoundError,
@@ -28,6 +31,14 @@ class QuizService:
             raise QuizNotFoundError("Тест не знайдено.")
         if not quiz.is_published:
             raise QuizNotPublishedError("Тест ще не опубліковано.")
+
+        # Перевірка enrollment — студент має бути записаний на курс уроку тесту.
+        lesson = quiz.lesson
+        enrollment = EnrollmentRepository.get_student_course(
+            student_id, lesson.course_id
+        )
+        if not enrollment or enrollment.status != Enrollment.Status.ACTIVE:
+            raise QuizNotPublishedError("Ви не записані на курс цього тесту.")
 
         if quiz.max_attempts > 0:
             attempts = QuizAttemptRepository.get_by_student_and_quiz(

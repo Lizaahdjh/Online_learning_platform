@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<title>CSRF Demo — форма</title>
+<body style="font:20px/1.6 system-ui;max-width:850px;margin:3rem auto">
+  <h1>CSRF Demo: реєстрація на подію</h1>
+  <p>Користувач: <strong>{{ user.username }}</strong> (id={{ user.id }})</p>
+  <p>Лічильник реєстрацій: <strong>{{ count }}</strong></p>
+
+  <h2>1. Захищена форма (є CSRF-токен)</h2>
+  <form method="post" action="{% url 'csrf_demo:safe-register' %}">
+    {% csrf_token %}
+    <button type="submit">Зареєструватися (safe)</button>
+  </form>
+
+  <h2>2. Вразлива форма (без CSRF-токена)</h2>
+  <form method="post" action="{% url 'csrf_demo:unsafe-register' %}">
+    <button type="submit">Зареєструватися (unsafe)</button>
+  </form>
+
+  <p>
+    <a href="{% url 'csrf_demo:attacker' %}">Стороння сторінка (attacker)</a> |
+    <a href="{% url 'csrf_demo:reset' %}">Reset</a>
+  </p>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<title>CORS Demo — сторінка</title>
+<body style="font:20px/1.6 system-ui;max-width:850px;margin:3rem auto">
+  <h1>Події EventHub (Django)</h1>
+  <p id="origin"></p>
+  <button id="health">Перевірити сервер</button>
+  <button id="courses">Отримати курси</button>
+  <button id="preflight">Отримати курси із X-Demo</button>
+  <pre id="result" aria-live="polite">Оберіть запит.</pre>
+
+  <script>
+    const API_BASE = 'http://127.0.0.1:8000';
+    document.getElementById('origin').textContent =
+      'Адреса сторінки: ' + location.origin;
+
+    async function request(path, headers = {}) {
+      const output = document.getElementById('result');
+      output.textContent = 'Очікуємо відповідь...';
+      try {
+        const response = await fetch(API_BASE + path, { headers });
+        output.textContent =
+          'HTTP ' + response.status + '\n' + await response.text();
+      } catch {
+        output.textContent =
+          'Не вдалося прочитати відповідь. Перевірте повідомлення в DevTools.';
+      }
+    }
+
+    document.getElementById('health').onclick = () => request('/health/');
+    document.getElementById('courses').onclick = () => request('/api/courses/');
+    document.getElementById('preflight').onclick = () =>
+      request('/api/courses/', { 'X-Demo': 'cors' });
+  </script>
+</body>
+</html>

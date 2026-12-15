@@ -1,4 +1,5 @@
 ﻿from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.http import FileResponse
 from drf_spectacular.utils import (
     OpenApiResponse,
@@ -80,7 +81,22 @@ class CourseViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
     read_serializer_class = CourseDetailSerializer
 
     def get_queryset(self):
-        return CourseService.get_queryset(detail=self.action == "retrieve")
+        queryset = CourseService.get_queryset(detail=self.action == "retrieve")
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.filter(status=Course.Status.PUBLISHED)
+
+        if user.role == "student":
+            return queryset.filter(status=Course.Status.PUBLISHED)
+
+        if user.role == "teacher":
+            return queryset.filter(Q(status=Course.Status.PUBLISHED) | Q(teacher=user))
+
+        if user.role == "admin":
+            return queryset
+
+        return queryset.none()
 
     def get_read_queryset(self):
         return CourseService.get_queryset(detail=True)

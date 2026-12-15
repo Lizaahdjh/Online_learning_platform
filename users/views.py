@@ -75,36 +75,38 @@ def register(request):
 @extend_schema(
     tags=["Authentication"],
     summary="Вихід із системи",
-    description="Відкликає refresh token через blacklist.",
+    description=(
+        "Відкликає refresh token через blacklist. "
+        "Ідемпотентний: повторний/чужий/невідомий → 204."
+    ),
     request=inline_serializer(
         name="LogoutRequest",
-        fields={
-            "refresh": serializers.CharField(),
-        },
+        fields={"refresh": serializers.CharField()},
     ),
     responses={
-        205: OpenApiResponse(description="Токен успішно відкликано"),
-        400: OpenApiResponse(description="Недійсний refresh token"),
+        204: OpenApiResponse(description="Токен відкликано або вже недійсний"),
         401: OpenApiResponse(description="Необхідна автентифікація"),
     },
 )
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout(request):
-    """POST /auth/logout — відкликає refresh token (blacklist)."""
+    """POST /auth/logout — відкликає refresh token (blacklist), ідемпотентно 204."""
+    raw = request.data.get("refresh")
+    if not raw:
+        return Response(status=status.HTTP_204_NO_CONTENT)
     try:
-        refresh_token = request.data["refresh"]
-        token = RefreshToken(refresh_token)
-        if str(token.get("user_id")) != str(request.user.id):
-            return Response(status=status.HTTP_205_RESET_CONTENT)
+        token = RefreshToken(raw)
+    except Exception:
+        return Response(status=status.HTTP_204_NO_CONTENT)  # невалідний → 204
+    # USER_ID_CLAIM = "sub" → читаємо sub
+    if str(token.get("sub")) != str(request.user.id):
+        return Response(status=status.HTTP_204_NO_CONTENT)  # чужий → 204, не чіпаємо
+    try:
         token.blacklist()
     except Exception:
-        return Response(
-            {"detail": "Invalid refresh token."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    return Response(status=status.HTTP_205_RESET_CONTENT)
+        pass  # уже відкликаний → 204
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(
@@ -130,6 +132,7 @@ def me(request):
         "Дозволяє адміністратору призначити (PUT) або відкликати (DELETE) "
         "роль `teacher` для користувача."
     ),
+    request=None,  # ← додати: PUT/DELETE без тіла запиту
     responses={
         204: None,
         400: OpenApiResponse(description="Керувати можна лише роллю teacher"),

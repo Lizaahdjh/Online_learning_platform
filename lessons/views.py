@@ -1,5 +1,6 @@
 ﻿import logging
 
+from django.db.models import Q
 from drf_spectacular.utils import (
     OpenApiResponse,
     extend_schema,
@@ -13,6 +14,7 @@ from rest_framework.response import Response
 
 from config.background_jobs import BackgroundJobType, QueueFullError, task_queue
 from config.mixins import ReadAfterWriteMixin
+from courses.models import Course
 from users.permissions import IsLessonOwnerTeacherOrAdmin
 
 from .models import LessonMaterial
@@ -103,7 +105,34 @@ class LessonViewSet(ReadAfterWriteMixin, viewsets.ModelViewSet):
         return [IsLessonOwnerTeacherOrAdmin()]
 
     def get_queryset(self):
-        return LessonService.get_queryset(detail=self.action == "retrieve")
+        queryset = LessonService.get_queryset(detail=self.action == "retrieve")
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.filter(
+                is_published=True,
+                course__status=Course.Status.PUBLISHED,
+            )
+
+        if user.role == "student":
+            return queryset.filter(
+                is_published=True,
+                course__status=Course.Status.PUBLISHED,
+            )
+
+        if user.role == "teacher":
+            return queryset.filter(
+                Q(
+                    is_published=True,
+                    course__status=Course.Status.PUBLISHED,
+                )
+                | Q(course__teacher=user)
+            )
+
+        if user.role == "admin":
+            return queryset
+
+        return queryset.none()
 
     def get_read_queryset(self):
         return LessonService.get_queryset(detail=True)
@@ -225,6 +254,39 @@ class LessonMaterialViewSet(viewsets.ModelViewSet):
         if self.action in ["list", "retrieve"]:
             return [IsAuthenticatedOrReadOnly()]
         return [IsLessonOwnerTeacherOrAdmin()]
+
+    def get_queryset(self):
+        queryset = LessonMaterial.objects.select_related(
+            "lesson",
+            "lesson__course",
+        )
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.filter(
+                lesson__is_published=True,
+                lesson__course__status=Course.Status.PUBLISHED,
+            )
+
+        if user.role == "student":
+            return queryset.filter(
+                lesson__is_published=True,
+                lesson__course__status=Course.Status.PUBLISHED,
+            )
+
+        if user.role == "teacher":
+            return queryset.filter(
+                Q(
+                    lesson__is_published=True,
+                    lesson__course__status=Course.Status.PUBLISHED,
+                )
+                | Q(lesson__course__teacher=user)
+            )
+
+        if user.role == "admin":
+            return queryset
+
+        return queryset.none()
 
     def perform_destroy(self, instance):
         stored_file = instance.file

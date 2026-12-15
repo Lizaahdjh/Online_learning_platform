@@ -125,8 +125,8 @@ class TestAuth:
         assert response.status_code == 401
 
     def test_me_with_valid_access_token_returns_200(self, client, user):
-        tokens = self.get_tokens(client)
-        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        pair = self.get_tokens(client)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
         response = client.get(reverse("auth-me"))
         assert response.status_code == 200
         assert response.data["email"] == user.email
@@ -137,10 +137,10 @@ class TestAuth:
         assert response.status_code == 401
 
     def test_refresh_returns_new_tokens(self, client, user):
-        tokens = self.get_tokens(client)
+        pair = self.get_tokens(client)
         response = client.post(
             reverse("auth-refresh"),
-            {"refresh": tokens["refresh"]},
+            {"refresh": pair["refresh"]},
             format="json",
         )
         assert response.status_code == 200
@@ -148,21 +148,114 @@ class TestAuth:
         assert "refresh" in response.data
 
     def test_logout_blacklists_refresh_token(self, client, user):
-        tokens = self.get_tokens(client)
-        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        pair = self.get_tokens(client)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
         logout_response = client.post(
             reverse("auth-logout"),
-            {"refresh": tokens["refresh"]},
+            {"refresh": pair["refresh"]},
             format="json",
         )
-        assert logout_response.status_code == 205
+        assert logout_response.status_code == 204
 
         refresh_response = client.post(
             reverse("auth-refresh"),
-            {"refresh": tokens["refresh"]},
+            {"refresh": pair["refresh"]},
             format="json",
         )
         assert refresh_response.status_code == 401
+
+    def test_logout_is_idempotent(self, client, user):
+        """Повторний logout з тим самим refresh → 204 (не 400)."""
+        pair = self.get_tokens(client)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
+        first = client.post(
+            reverse("auth-logout"),
+            {"refresh": pair["refresh"]},
+            format="json",
+        )
+        second = client.post(
+            reverse("auth-logout"),
+            {"refresh": pair["refresh"]},
+            format="json",
+        )
+        assert first.status_code == 204
+        assert second.status_code == 204
+
+    def test_logout_with_foreign_refresh_returns_204_and_does_not_revoke(
+        self, client, user
+    ):
+        """Чужий refresh → 204, але не відкликається."""
+        AuthService.register(
+            {
+                "email": "other@example.com",
+                "password": "DemoPassword14",
+                "first_name": "O",
+                "last_name": "T",
+            }
+        )
+        other_tokens = client.post(
+            reverse("auth-login"),
+            {"email": "other@example.com", "password": "DemoPassword14"},
+            format="json",
+        ).data
+        pair = self.get_tokens(client)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
+        resp = client.post(
+            reverse("auth-logout"),
+            {"refresh": other_tokens["refresh"]},
+            format="json",
+        )
+        assert resp.status_code == 204
+        # чужий refresh досі чинний
+        assert (
+            client.post(
+                reverse("auth-refresh"),
+                {"refresh": other_tokens["refresh"]},
+                format="json",
+            ).status_code
+            == 200
+        )
+
+    def test_logout_with_invalid_refresh_returns_204(self, client, user):
+        pair = self.get_tokens(client)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {pair['access']}")
+        resp = client.post(
+            reverse("auth-logout"),
+            {"refresh": "garbage"},
+            format="json",
+        )
+        assert resp.status_code == 204
+
+    def test_refresh_rotation_revokes_old(self, client, user):
+        """Ротація: старий refresh після refresh → 401."""
+        pair = self.get_tokens(client)
+        r1 = pair["refresh"]
+        first = client.post(
+            reverse("auth-refresh"),
+            {"refresh": r1},
+            format="json",
+        )
+        assert first.status_code == 200
+        assert first.data["refresh"] != r1
+        second = client.post(
+            reverse("auth-refresh"),
+            {"refresh": r1},
+            format="json",
+        )
+        assert second.status_code == 401
+
+    def test_register_ignores_role_field(self, client):
+        """Mass assignment: role у тілі ігнорується, завжди student."""
+        payload = {
+            "email": "hacker@example.com",
+            "password": "DemoPassword14",
+            "firstName": "H",
+            "lastName": "K",
+            "role": "admin",
+        }
+        resp = client.post(reverse("auth-register"), payload, format="json")
+        assert resp.status_code == 201
+        assert resp.data["role"] == "student"
 
 
 @pytest.mark.django_db

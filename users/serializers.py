@@ -88,6 +88,7 @@ class CustomTokenObtainPairSerializer(serializers.Serializer):
         refresh["authority"] = sorted(authorities_for_user(user))
         refresh["first_name"] = user.first_name
         refresh["last_name"] = user.last_name
+        refresh["sub"] = str(user.id)
 
         return {
             "refresh": str(refresh),
