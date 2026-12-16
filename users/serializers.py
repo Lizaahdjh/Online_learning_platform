@@ -34,14 +34,21 @@ class UserSerializer(serializers.ModelSerializer):
         return [obj.role]
 
 
+
 class RegisterRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=320)
-    password = serializers.CharField(write_only=True)
+
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+
     firstName = serializers.CharField(
         max_length=100,
         source="first_name",
         validators=[no_control_characters],
     )
+
     lastName = serializers.CharField(
         max_length=100,
         source="last_name",
@@ -50,7 +57,7 @@ class RegisterRequestSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        no_control_characters(value)  # email без контрольних
+        no_control_characters(value)
         return value
 
     def validate_firstName(self, value):
@@ -66,10 +73,9 @@ class RegisterRequestSerializer(serializers.Serializer):
         return v
 
     def validate_password(self, value):
-        """Явна валідація пароля."""
+        """Перевірка складності пароля без обрізання пробілів."""
         validate_password_strength(value)
         return value
-
 
 class LoginRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=320)
