@@ -1,12 +1,12 @@
-from django.core.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 72
 
 
 def validate_password_strength(value: str):
-    """
-    Пароль: 8–72 символи, лише A-Z, a-z, 0-9.
+    """Пароль: 8–72 символи, лише A-Z, a-z, 0-9. Без пробілів.
+
     Мінімум одна велика, одна мала, одна цифра.
     """
     if not value:
@@ -17,6 +17,10 @@ def validate_password_strength(value: str):
             f"Пароль має містити від {PASSWORD_MIN_LENGTH} "
             f"до {PASSWORD_MAX_LENGTH} символів."
         )
+
+    # Явна перевірка пробілів (на додаток до isalpha/isdigit)
+    if any(c.isspace() for c in value):
+        raise ValidationError("Пароль не може містити пробіли.")
 
     if not all(c.isascii() and (c.isalpha() or c.isdigit()) for c in value):
         raise ValidationError(

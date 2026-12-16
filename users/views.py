@@ -1,4 +1,6 @@
-﻿from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+﻿from django.http import JsonResponse
+from django.shortcuts import redirect
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
@@ -6,7 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
+from social_django.views import complete as social_complete
 
+from users.authorities import authorities_for_user
 from users.permissions import IsAdmin
 from users.serializers import (
     CustomTokenObtainPairSerializer,
@@ -132,7 +136,7 @@ def me(request):
         "Дозволяє адміністратору призначити (PUT) або відкликати (DELETE) "
         "роль `teacher` для користувача."
     ),
-    request=None,  # ← додати: PUT/DELETE без тіла запиту
+    request=None,
     responses={
         204: None,
         400: OpenApiResponse(description="Керувати можна лише роллю teacher"),
@@ -158,3 +162,53 @@ def manage_teacher_role(request, user_id: int, role: str):
 
     UserRoleService.set_teacher(user_id, granted=(request.method == "PUT"))
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- Google OAuth (Етап 7) ---
+
+
+@extend_schema(
+    tags=["Authentication"],
+    summary="Початок Google OAuth",
+    description=(
+        "Перенаправляє браузер на сторінку входу Google " "(authorization code flow)."
+    ),
+    responses={
+        302: OpenApiResponse(description="Redirect на Google"),
+    },
+)
+@api_view(["GET"])
+@permission_classes([])
+def google_login(request):
+    """GET /auth/google/login/ — початок Google OAuth (redirect на Google)."""
+    return redirect("social:begin", backend="google-oauth2")
+
+
+def google_complete(request, backend="google-oauth2"):
+    """GET /auth/complete/google-oauth2/ — Google callback.
+
+    Викликає social_django.views.complete; якщо вхід успішний і
+    request.user автентифікований — повертає JSON із власним JWT
+    замість redirect.
+    """
+    response = social_complete(request, backend)
+    user = request.user
+    if user and user.is_authenticated:
+        refresh = RefreshToken.for_user(user)
+        refresh["email"] = user.email
+        refresh["role"] = user.role
+        refresh["authority"] = sorted(authorities_for_user(user))
+        return JsonResponse(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": {
+                    "id": user.id,
+                    "email": user.email,
+                    "role": user.role,
+                    "google_id": getattr(user, "google_id", None),
+                },
+            },
+            status=200,
+        )
+    return response

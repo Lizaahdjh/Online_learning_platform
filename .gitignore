@@ -68,3 +68,9 @@ logout.json
 refresh.json
 register.json
 register_hacker.json
+
+**/secrets.json
+**/appsettings.Local.json
+*.pfx
+*.p12
+*.key

@@ -18,7 +18,15 @@ from enrollments.views import EnrollmentViewSet
 from learning_progress.views import LessonProgressViewSet
 from lessons.views import LessonMaterialViewSet, LessonViewSet
 from quizzes.views import QuizViewSet
-from users.views import LoginView, logout, manage_teacher_role, me, register
+from users.views import (
+    LoginView,
+    google_complete,
+    google_login,
+    logout,
+    manage_teacher_role,
+    me,
+    register,
+)
 
 router = DefaultRouter()
 router.register(r"courses", CourseViewSet, basename="course")
@@ -55,6 +63,14 @@ urlpatterns = [
         course_cover,
         name="course-cover",
     ),
+    # --- Google OAuth (Етап 7) ---
+    path("auth/google/login/", google_login, name="google-login"),
+    path(
+        "auth/complete/google-oauth2/",
+        google_complete,
+        name="google-complete",
+    ),
+    path("auth/", include("social_django.urls", namespace="social")),
 ]
 
 # --- Демо-маршрути (лише для DEBUG або pytest) ---

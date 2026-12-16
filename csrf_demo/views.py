@@ -30,7 +30,7 @@ def _login_demo_user(request):
             username="csrf_demo_user",
             defaults={"email": "csrf_demo@example.com", "role": "student"},
         )
-        login(request, user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return request.user
 
 

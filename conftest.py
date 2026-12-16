@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 
@@ -8,6 +9,9 @@ from rest_framework.test import APIClient
 
 from courses.models import Category, Course
 from users.models import User
+
+os.environ.setdefault("DJANGO_ENV", "development")
+os.environ["ENABLE_HTTPS_REDIRECT"] = "0"
 
 
 @pytest.fixture(autouse=True)

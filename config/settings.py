@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "csrf_demo",
     "cors_demo",
+    "social_django",
 ]
 
 MIDDLEWARE = [
@@ -65,9 +66,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "social_django.middleware.SocialAuthExceptionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+AUTHENTICATION_BACKENDS = [
+    "social_core.backends.google.GoogleOAuth2",
+    "django.contrib.auth.backends.ModelBackend",  # зберегти email/пароль вхід
+]
+
 
 ROOT_URLCONF = "config.urls"
 
@@ -388,3 +396,34 @@ CORS_ALLOW_HEADERS = [
 
 # Referrer-Policy
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Google OAuth — секрети з .env
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = os.getenv("GOOGLE_OAUTH2_KEY", "")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = os.getenv("GOOGLE_OAUTH2_SECRET", "")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+]
+
+# Pipeline — кастомізація створення користувача
+SOCIAL_AUTH_PIPELINE = (
+    "social_core.pipeline.social_auth.social_details",
+    "social_core.pipeline.social_auth.social_uid",
+    "social_core.pipeline.social_auth.auth_allowed",
+    "social_core.pipeline.social_auth.social_user",
+    "social_core.pipeline.user.get_username",
+    "users.pipeline.create_google_user",  # ← кастомний крок
+    "social_core.pipeline.social_auth.associate_user",
+    "social_core.pipeline.social_auth.load_extra_data",
+    "social_core.pipeline.user.user_details",
+)
+
+# Redirect після OAuth
+LOGIN_URL = "/auth/login/"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/"
+
+# Ліміт розміру тіла запиту (аналог Kestrel MaxRequestBodySize)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024  # 1 MiB для JSON
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000  # захист від завеликої к-сті полів

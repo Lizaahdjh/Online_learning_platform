@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from config.validators import no_control_characters
 from lessons.serializers import LessonListSerializer
 
 from .models import Category, Course
@@ -80,7 +81,16 @@ class CourseWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Назва курсу має містити щонайменше 3 символи."
             )
+        no_control_characters(value)
         return value
+
+    def validate_description(self, value):
+        no_control_characters(value, allow_line_breaks=True)  # ← дозволити \n
+        return value.strip() if value else value
+
+    def validate_location(self, value):
+        no_control_characters(value)  # ← однорядкове
+        return value.strip() if value else value
 
     def validate_price(self, value):
         if value < 0:

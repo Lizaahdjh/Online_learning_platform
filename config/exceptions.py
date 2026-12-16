@@ -1,6 +1,7 @@
 import logging
 import uuid
 
+from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError
 from django.db.models import ProtectedError, RestrictedError
 from rest_framework import status
@@ -72,10 +73,25 @@ def rfc7807_exception_handler(exc, context):
       - NotAuthenticated → 401
       - PermissionDenied → 403
       - ProtectedError / RestrictedError / IntegrityError → 409
+      - RequestDataTooBig → 413
       - невідомі → 500 (без stack trace клієнту, але з traceback у логах)
     """
     request = context.get("request")
     trace_id = _get_trace_id(request) if request else str(uuid.uuid4())
+
+    # Завелике тіло запиту — 413 (аналог Kestrel MaxRequestBodySize).
+    if isinstance(exc, RequestDataTooBig):
+        return Response(
+            {
+                "type": "about:blank",
+                "title": "Request body too large",
+                "status": status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                "detail": "The request body exceeds the allowed size.",
+                "instance": request.path if request else None,
+                "traceId": trace_id,
+            },
+            status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        )
 
     # Порушення цілісності БД — це конфлікт зі станом даних (409), а не 500.
     # Деталі СУБД клієнту не розкриваються.
@@ -147,6 +163,7 @@ def _title_for_status(status_code):
         403: "Доступ заборонено",
         404: "Ресурс не знайдено",
         409: "Конфлікт",
+        413: "Тіло запиту завелике",
         422: "Бізнес-правило не дозволяє операцію",
         500: "Внутрішня помилка сервера",
     }

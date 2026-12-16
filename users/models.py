@@ -22,6 +22,14 @@ class User(AbstractUser):
         upload_to="avatars/", blank=True, null=True, verbose_name="Фото профілю"
     )
 
+    google_id = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        unique=True,
+        verbose_name="Google ID",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата реєстрації")
 
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Дата оновлення")
