@@ -74,3 +74,6 @@ register_hacker.json
 *.pfx
 *.p12
 *.key
+
+# Приклади payload (не комітити)
+examples/

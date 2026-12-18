@@ -80,6 +80,29 @@ View (ViewSet) → Service → Repository → Model / MySQL
 
 ---
 
+## Приклади HTTP-запитів
+
+У папці `examples/` зібрано приклади payload-файлів для ручного тестування API:
+
+| Файл | Призначення |
+|---|---|
+| `register.json` | Реєстрація (student) |
+| `register_hacker.json` | Спроба mass assignment (`role: admin`) — роль ігнорується |
+| `login.json` | Вхід (правильний пароль) |
+| `login_wrong.json` | Вхід (неправильний пароль) → 401 |
+| `refresh.json` | Оновлення пари токенів |
+| `logout.json` | Вихід (refresh у тілі) |
+| `body.json` | Приклад тіла для створення курсу |
+| `lesson.json` | Приклад тіла для створення уроку |
+
+**Приклад:**
+```bash
+curl -X POST http://127.0.0.1:8000/auth/register/ \
+  -H "Content-Type: application/json" \
+  -d @examples/register.json
+```
+---
+
 ## Швидкий старт
 
 ### 1. Клонування репозиторію та створення віртуального середовища
@@ -263,14 +286,29 @@ http://127.0.0.1:8000/media/lesson_materials/<filename>
 
 ## Аутентифікація та RBAC
 
-- `POST /auth/register/` — реєстрація (роль завжди `student`, поле `role` ігнорується).
+### Основний режим — JWT (Bearer)
+- `POST /auth/register/` — реєстрація (роль `student`, поле `role` ігнорується).
 - `POST /auth/login/` — вхід, пара `access` + `refresh`; claims: `sub`, `email`, `role`, `authority`, `first_name`, `last_name`, `iss=online_learning`, `iat`, `exp`, `jti`.
 - `POST /auth/refresh/` — ротація пари; старий refresh → blacklist; повторний → 401.
-- `POST /auth/logout/` — access (Bearer) + refresh у тілі; **204**; ідемпотентний (повторний/чужий/невідомий → 204); відкликає лише поточний refresh.
+- `POST /auth/logout/` — access (Bearer) + refresh у тілі; **204**; ідемпотентний.
 - `GET /auth/me/` — поточний користувач.
 - `PUT/DELETE /users/<id>/roles/teacher/` — адміністратор призначає/відкликає `teacher`.
 
-Для захищених запитів передавайте заголовок `Authorization: Bearer <access>`.
+Для захищених запитів: `Authorization: Bearer <access>`.
+
+### BasicAuthentication — лише для Swagger UI
+`BasicAuthentication` залишено в `DEFAULT_AUTHENTICATION_CLASSES` **виключно** для
+Swagger UI (`/api/docs/`), щоб можна було тестувати захищені endpoints через
+`Authorize` → Basic Auth (ввести `username` + `password` суперкористувача).
+
+**У production:**
+- `BasicAuthentication` передає пароль у **кожному** запиті (base64) — тому
+  використовуйте **лише** через HTTPS.
+- Для реальних клієнтів (SPA, mobile, CLI) — **лише** `Bearer JWT`.
+- Якщо Basic не потрібен у prod — приберіть його з
+  `DEFAULT_AUTHENTICATION_CLASSES` (або вимкніть Swagger).
+
+`SessionAuthentication` **прибрано** — API не використовує cookie-сесії.
 
 ### CSRF
 
@@ -326,18 +364,16 @@ API використовує **Bearer-токен** у заголовку `Author
 ## CORS, HTTPS і захисні заголовки
 
 ### CORS
-- `django-cors-headers`; `CORS_ALLOWED_ORIGINS` — точний список (не `*`):
-  `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:5173`, `http://127.0.0.1:5173`.
-- `CORS_ALLOW_CREDENTIALS = False` — для Bearer-токена (не cookie).
-- `CORS_ALLOW_HEADERS` містить `authorization`, `content-type`, `x-csrftoken`, `x-requested-with`, `x-demo`.
-- `CorsMiddleware` — **перед** `SessionMiddleware` і `CommonMiddleware`.
-- `OPTIONS` preflight обробляється автоматично; для `X-Demo` браузер шле `OPTIONS` → `204` + `Access-Control-Allow-Headers: x-demo` → `GET`.
+`django-cors-headers`; `CORS_ALLOWED_ORIGINS` — білий список;
+`CorsMiddleware` **перед** `SessionMiddleware` і `CommonMiddleware`;
+`CORS_ALLOW_CREDENTIALS = False` (для pure-JWT);
+`CORS_ALLOW_HEADERS` містить `authorization`, `content-type`, `x-csrftoken`,
+`x-requested-with`, `x-demo` (для preflight-демо).
 
 ### HTTPS
-- `SECURE_SSL_REDIRECT = True` (production / `ENABLE_HTTPS_REDIRECT=1`).
-- `SESSION_COOKIE_SECURE = True`, `CSRF_COOKIE_SECURE = True`.
-- `SECURE_HSTS_SECONDS = 31536000`, `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, `SECURE_HSTS_PRELOAD = False`.
-- `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`.
+`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` — при
+`DJANGO_ENV=production` або `ENABLE_HTTPS_REDIRECT=1`. HSTS поступово.
+`python manage.py check --deploy` — 0 issues (prod).
 
 ### Захисні заголовки
 - `SECURE_CONTENT_TYPE_NOSNIFF = True` → `X-Content-Type-Options: nosniff`.
